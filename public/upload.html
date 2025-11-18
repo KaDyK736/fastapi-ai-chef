@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <title>Загрузка фото</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        #result, #recipes-result { margin: 20px 0; padding: 15px; border-radius: 5px; }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .loading { background-color: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .processing { background-color: #fff3cd; color: #856404; border: 1px solid #ffeaa7; }
+        .recipes { background-color: #e8f4fd; color: #0c5460; border: 1px solid #b8daff; }
+        #ingredients-list, #recipes-list { margin-top: 10px; }
+        .ingredient-item, .recipe-item { padding: 5px 0; border-bottom: 1px solid #eee; }
+        .refresh-btn, .generate-btn {
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        .refresh-btn { background-color: #28a745; }
+        .refresh-btn:hover { background-color: #218838; }
+        .generate-btn { background-color: #007bff; }
+        .generate-btn:hover { background-color: #0056b3; }
+        .refresh-btn:disabled, .generate-btn:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .task-info {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            border-left: 4px solid #007bff;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin: 10px 0;
+        }
+        .dietary-select, .feedback-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        .recipe-section {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .form-group {
+            margin: 10px 0;
+        }
+        label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Загрузите фото для распознавания ингредиентов</h1>
+    <form id="upload-form" enctype="multipart/form-data">
+        <input type="file" name="file" accept="image/jpeg,image/png" required />
+        <button type="submit" id="submit-btn">Отправить на анализ</button>
+    </form>
+
+    <div id="task-section" style="display: none;">
+        <div class="task-info">
+            <strong>Task ID:</strong> <span id="current-task-id"></span>
+            <div><strong>Статус:</strong> <span id="current-status">processing</span></div>
+        </div>
+        
+        <div class="controls">
+            <button id="refresh-btn" class="refresh-btn">
+                🔄 Получить результат
+            </button>
+            <span id="refresh-status"></span>
+        </div>
+    </div>
+
+    <div id="result"></div>
+
+    <div id="recipes-section" style="display: none;">
+        <div class="recipe-section">
+            <h3>🎯 Сгенерировать рецепты</h3>
+            
+            <div class="form-group">
+                <label for="dietary-select">Диетические предпочтения:</label>
+                <select id="dietary-select" class="dietary-select">
+                    <option value="нет">Нет предпочтений</option>
+                    <option value="вегетарианское">Вегетарианское</option>
+                    <option value="веганское">Веганское</option>
+                    <option value="безглютеновое">Безглютеновое</option>
+                    <option value="низкоуглеводное">Низкоуглеводное</option>
+                    <option value="высокобелковое">Высокобелковое</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="feedback-input">Дополнительные пожелания:</label>
+                <textarea 
+                    id="feedback-input" 
+                    class="feedback-input" 
+                    placeholder="Например: быстрое приготовление, азиатская кухня, острые блюда..."
+                    rows="3"
+                ></textarea>
+            </div>
+
+            <button id="generate-recipes-btn" class="generate-btn">
+                🍳 Сгенерировать рецепты
+            </button>
+            <span id="generate-status"></span>
+        </div>
+    </div>
+
+    <div id="recipes-result"></div>
+    <pre id="response-json"></pre>
+
+    <script>
+        const form = document.getElementById('upload-form');
+        const resultDiv = document.getElementById('result');
+        const recipesResultDiv = document.getElementById('recipes-result');
+        const responsePre = document.getElementById('response-json');
+        const submitBtn = document.getElementById('submit-btn');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const generateRecipesBtn = document.getElementById('generate-recipes-btn');
+        const taskSection = document.getElementById('task-section');
+        const recipesSection = document.getElementById('recipes-section');
+        const currentTaskIdSpan = document.getElementById('current-task-id');
+        const currentStatusSpan = document.getElementById('current-status');
+        const refreshStatusSpan = document.getElementById('refresh-status');
+        const generateStatusSpan = document.getElementById('generate-status');
+        const dietarySelect = document.getElementById('dietary-select');
+        const feedbackInput = document.getElementById('feedback-input');
+
+        let currentTaskId = null;
+        let currentIngredients = [];
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await startProcessing();
+        });
+
+        refreshBtn.addEventListener('click', async () => {
+            await checkStatus();
+        });
+
+        generateRecipesBtn.addEventListener('click', async () => {
+            await generateRecipes();
+        });
+
+        // Функция начала обработки
+        async function startProcessing() {
+            const formData = new FormData();
+            const fileInput = form.querySelector('input[type="file"]');
+            
+            if (fileInput.files.length > 0) {
+                formData.append('file', fileInput.files[0]);
+            } else {
+                showError('Пожалуйста, выберите файл');
+                return;
+            }
+
+            // Блокируем кнопку отправки
+            submitBtn.disabled = true;
+            showLoading('Отправка изображения на анализ...');
+            hideRecipesSection();
+
+            try {
+                // Первый запрос - начинаем обработку
+                const startResponse = await fetch('/start-processing', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const startData = await startResponse.json();
+                console.log('Start processing response:', startData);
+                
+                if(startResponse.ok) {
+                    currentTaskId = startData.task_id;
+                    currentTaskIdSpan.textContent = currentTaskId;
+                    currentStatusSpan.textContent = 'processing';
+                    
+                    // Показываем секцию с task info и кнопкой обновления
+                    taskSection.style.display = 'block';
+                    showLoading('Обработка начата. Нажмите "Получить результат" для проверки.');
+                    
+                    // Разблокируем кнопку отправки для новой загрузки
+                    submitBtn.disabled = false;
+                    
+                } else {
+                    throw new Error(startData.detail || 'Ошибка при запуске обработки');
+                }
+                
+            } catch (error) {
+                handleError(error);
+            }
+        }
+
+        // Функция проверки статуса (второй POST запрос)
+        async function checkStatus() {
+            if (!currentTaskId) {
+                showError('Нет активной задачи');
+                return;
+            }
+
+            refreshBtn.disabled = true;
+            refreshStatusSpan.textContent = 'Проверяем...';
+            refreshStatusSpan.style.color = '#007bff';
+
+            try {
+                // Второй запрос - task_id передается в URL path
+                const resultResponse = await fetch(`/get-result/${currentTaskId}`, {
+                    method: 'POST'
+                });
+                
+                const resultData = await resultResponse.json();
+                console.log('Status check response:', resultData);
+                
+                if(resultResponse.ok) {
+                    if (resultData.status === 'done') {
+                        // Обработка завершена
+                        currentStatusSpan.textContent = 'done';
+                        refreshStatusSpan.textContent = '✅ Результат получен!';
+                        refreshStatusSpan.style.color = '#28a745';
+                        refreshBtn.textContent = '🔄 Обновить результат';
+                        
+                        currentIngredients = resultData.ingredients || [];
+                        displayFinalResult(resultData);
+                        showRecipesSection();
+                    } else if (resultData.status === 'processing') {
+                        // Все еще обрабатывается
+                        currentStatusSpan.textContent = 'processing';
+                        refreshStatusSpan.textContent = '⏳ Обработка еще не завершена';
+                        refreshStatusSpan.style.color = '#ffc107';
+                        refreshBtn.textContent = '🔄 Проверить снова';
+                        hideRecipesSection();
+                    }
+                } else {
+                    throw new Error(resultData.detail || 'Ошибка при проверке статуса');
+                }
+                
+            } catch (error) {
+                refreshStatusSpan.textContent = '❌ Ошибка при проверке';
+                refreshStatusSpan.style.color = '#dc3545';
+                console.error('Error checking status:', error);
+            } finally {
+                refreshBtn.disabled = false;
+                
+                // Автоматически очищаем статус через 3 секунды
+                setTimeout(() => {
+                    refreshStatusSpan.textContent = '';
+                }, 3000);
+            }
+        }
+
+        // Функция генерации рецептов (третий POST запрос)
+        async function generateRecipes() {
+            if (!currentTaskId) {
+                showRecipesError('Нет активной задачи');
+                return;
+            }
+
+            generateRecipesBtn.disabled = true;
+            generateStatusSpan.textContent = 'Генерируем рецепты...';
+            generateStatusSpan.style.color = '#007bff';
+
+            try {
+                // Создаем FormData для передачи параметров
+                const formData = new FormData();
+                formData.append('dietary', dietarySelect.value);
+                formData.append('user_feedback', feedbackInput.value.trim() || 'нет');
+
+                // Третий запрос - task_id в path и form data
+                const response = await fetch(`/generate-recipes/${currentTaskId}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const resultData = await response.json();
+                console.log('Generate recipes response:', resultData);
+                
+                if(response.ok) {
+                    generateStatusSpan.textContent = '✅ Рецепты сгенерированы!';
+                    generateStatusSpan.style.color = '#28a745';
+                    displayRecipesResult(resultData);
+                } else {
+                    if (response.status === 429) {
+                        throw new Error('Превышен лимит запросов. Пожалуйста, подождите несколько минут и попробуйте снова.');
+                    } else {
+                        throw new Error(resultData.detail || 'Ошибка при генерации рецептов');
+                    }
+                }
+                
+            } catch (error) {
+                generateStatusSpan.textContent = '❌ ' + error.message;
+                generateStatusSpan.style.color = '#dc3545';
+                console.error('Error generating recipes:', error);
+            } finally {
+                generateRecipesBtn.disabled = false;
+                
+                // Автоматически очищаем статус через 5 секунды
+                setTimeout(() => {
+                    generateStatusSpan.textContent = '';
+                }, 5000);
+            }
+        }
+
+        // Функция отображения финального результата
+        function displayFinalResult(data) {
+            resultDiv.innerHTML = `
+                <strong>✅ Анализ завершен!</strong>
+                <div id="ingredients-list">
+                    <strong>Найденные ингредиенты:</strong>
+                    ${data.ingredients && data.ingredients.length > 0 
+                        ? data.ingredients.map(ingredient => 
+                            `<div class="ingredient-item">• ${ingredient}</div>`
+                          ).join('')
+                        : '<div>Ингредиенты не найдены</div>'
+                    }
+                </div>
+            `;
+            resultDiv.className = 'success';
+            responsePre.textContent = JSON.stringify(data, null, 2);
+        }
+
+        // Функция отображения результатов рецептов
+        function displayRecipesResult(data) {
+            recipesResultDiv.innerHTML = `
+                <strong>🍳 Сгенерированные рецепты</strong>
+                <div><strong>Использованные ингредиенты:</strong> ${data.ingredients.join(', ')}</div>
+                ${data.feedback_used && data.feedback_used !== 'нет' ? 
+                    `<div><strong>Учтенные пожелания:</strong> ${data.feedback_used}</div>` : ''}
+                ${data.saved_to ? `<div><strong>Сохранено в:</strong> ${data.saved_to}</div>` : ''}
+                <div id="recipes-list">
+                    <strong>Рецепты:</strong>
+                    ${data.recipes && data.recipes.length > 0 
+                        ? data.recipes.map((recipe, index) => 
+                            `<div class="recipe-item">
+                                <strong>Рецепт ${index + 1}:</strong><br>
+                                ${typeof recipe === 'string' ? recipe : JSON.stringify(recipe, null, 2)}
+                            </div>`
+                          ).join('')
+                        : '<div>Рецепты не сгенерированы</div>'
+                    }
+                </div>
+            `;
+            recipesResultDiv.className = 'recipes';
+            responsePre.textContent = JSON.stringify(data, null, 2);
+        }
+
+        // Функция показа секции рецептов
+        function showRecipesSection() {
+            recipesSection.style.display = 'block';
+        }
+
+        // Функция скрытия секции рецептов
+        function hideRecipesSection() {
+            recipesSection.style.display = 'none';
+            recipesResultDiv.innerHTML = '';
+            recipesResultDiv.className = '';
+        }
+
+        // Функция показа загрузки
+        function showLoading(message) {
+            resultDiv.textContent = message;
+            resultDiv.className = 'loading';
+            responsePre.textContent = '';
+        }
+
+        // Функция показа ошибки
+        function showError(message) {
+            resultDiv.textContent = message;
+            resultDiv.className = 'error';
+            responsePre.textContent = '';
+        }
+
+        // Функция показа ошибки рецептов
+        function showRecipesError(message) {
+            recipesResultDiv.textContent = message;
+            recipesResultDiv.className = 'error';
+        }
+
+        // Функция обработки ошибок
+        function handleError(error) {
+            console.error('Error:', error);
+            showError(`Ошибка: ${error.message}`);
+            submitBtn.disabled = false;
+            taskSection.style.display = 'none';
+            hideRecipesSection();
+        }
+    </script>
+</body>
+</html>
