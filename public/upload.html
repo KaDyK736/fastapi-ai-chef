@@ -68,12 +68,76 @@
         .form-group {
             margin: 10px 0;
         }
+        /* Стили для загрузки предпочтений */
+.preferences-loading {
+    text-align: center;
+    padding: 30px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    margin: 20px 0;
+    border: 2px dashed #dee2e6;
+}
+
+.loading-spinner {
+    width: 40px;
+    height: 40px;
+    border: 4px solid #f3f3f3;
+    border-top: 4px solid #007bff;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin: 0 auto 15px;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.preferences-loading span {
+    color: #6c757d;
+    font-size: 1.1em;
+}
         label {
             font-weight: bold;
             display: block;
             margin-bottom: 5px;
         }
-        
+        /* Стили для бейджа предпочтений пользователя */
+.user-preferences-info {
+    margin-bottom: 20px;
+}
+
+.preferences-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+    border: 1px solid #ffc107;
+    border-radius: 20px;
+    padding: 10px 15px;
+    color: #856404;
+    font-size: 0.9em;
+}
+
+.badge-icon {
+    font-size: 1.1em;
+}
+
+.badge-text {
+    font-weight: 500;
+}
+
+/* Улучшенные стили для селекторов с предпочтениями */
+.param-select:focus {
+    border-color: #ffc107;
+    box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.25);
+}
+
+/* Подсветка выбранных пользователем значений */
+.param-select option[selected] {
+    background-color: #fff3cd;
+    font-weight: bold;
+}
         /* Стили для загрузки файлов */
         .upload-area {
             border: 2px dashed #007bff;
@@ -418,6 +482,134 @@
         .time { color: #007bff; }
         .difficulty { color: #fd7e14; }
         .calorie-level { color: #e83e8c; }
+        /* Стили для уведомлений */
+.notification-container {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    max-width: 400px;
+}
+
+.notification {
+    background: white;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    border-left: 5px solid #28a745;
+    transform: translateX(400px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+}
+
+.notification.show {
+    transform: translateX(0);
+    opacity: 1;
+}
+
+.notification.hide {
+    transform: translateX(400px);
+    opacity: 0;
+}
+
+.notification-icon {
+    font-size: 24px;
+    flex-shrink: 0;
+}
+
+.notification-content {
+    flex: 1;
+}
+
+.notification-title {
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: #155724;
+}
+
+.notification-message {
+    color: #495057;
+    line-height: 1.4;
+}
+
+.notification-close {
+    background: none;
+    border: none;
+    font-size: 18px;
+    cursor: pointer;
+    color: #6c757d;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background-color 0.2s;
+}
+
+.notification-close:hover {
+    background-color: #f8f9fa;
+    color: #495057;
+}
+
+/* Типы уведомлений */
+.notification.success {
+    border-left-color: #28a745;
+    background: linear-gradient(135deg, #d4edda, #f8fff9);
+}
+
+.notification.success .notification-title {
+    color: #155724;
+}
+
+.notification.info {
+    border-left-color: #17a2b8;
+    background: linear-gradient(135deg, #d1ecf1, #f8fdff);
+}
+
+.notification.info .notification-title {
+    color: #0c5460;
+}
+
+.notification.warning {
+    border-left-color: #ffc107;
+    background: linear-gradient(135deg, #fff3cd, #fffdf5);
+}
+
+.notification.warning .notification-title {
+    color: #856404;
+}
+
+.notification.error {
+    border-left-color: #dc3545;
+    background: linear-gradient(135deg, #f8d7da, #fff8f9);
+}
+
+.notification.error .notification-title {
+    color: #721c24;
+}
+
+/* Анимация прогресс-бара */
+.notification-progress {
+    height: 3px;
+    background: rgba(255,255,255,0.3);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+}
+
+.notification-progress-bar {
+    height: 100%;
+    background: currentColor;
+    border-radius: 2px;
+    transition: width 0.1s linear;
+    opacity: 0.7;
+}
     </style>
 </head>
 <body>
@@ -468,80 +660,95 @@
 
     <div id="result"></div>
 
-    <div id="recipes-section" style="display: none;">
-        <div class="recipe-section">
-            <h3>🎯 Настройки генерации рецептов</h3>
-            
-            <div class="param-grid">
-                <div class="form-group">
-                    <label for="dietary-select">Диетические предпочтения:</label>
-                    <select id="dietary-select" class="param-select">
-                        <option value="нет">Нет предпочтений</option>
-                        <option value="вегетарианское">Вегетарианское</option>
-                        <option value="веганское">Веганское</option>
-                        <option value="безглютеновое">Безглютеновое</option>
-                        <option value="низкоуглеводное">Низкоуглеводное</option>
-                        <option value="высокобелковое">Высокобелковое</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="difficulty-select">Сложность приготовления:</label>
-                    <select id="difficulty-select" class="param-select">
-                        <option value="нет">Любая сложность</option>
-                        <option value="легко">Легко</option>
-                        <option value="средне">Средне</option>
-                        <option value="сложно">Сложно</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="cooking-time-select">Время приготовления:</label>
-                    <select id="cooking-time-select" class="param-select">
-                        <option value="нет">Любое время</option>
-                        <option value="быстро (<15 мин)">Быстро (&lt;15 мин)</option>
-                        <option value="средне (15-30 мин)">Среднее (15-30 мин)</option>
-                        <option value="долго (>30 мин)">Долго (&gt;30 мин)</option>
-                    </select>
-                </div>
-
-                <div class="form-group">
-                    <label for="calorie-level-select">Уровень калорий:</label>
-                    <select id="calorie-level-select" class="param-select">
-                        <option value="нет">Любой уровень</option>
-                        <option value="низкокалорийное">Низкокалорийное</option>
-                        <option value="среднекалорийное">Среднекалорийное</option>
-                        <option value="высококалорийное">Высококалорийное</option>
-                    </select>
-                </div>
+        <div id="recipes-section" style="display: none;">
+    <div class="recipe-section">
+        <h3>🎯 Настройки генерации рецептов</h3>
+        
+        <div class="user-preferences-info" id="user-preferences-info" style="display: none;">
+            <div class="preferences-badge">
+                <span class="badge-icon">⭐</span>
+                <span class="badge-text">Используются ваши сохраненные предпочтения</span>
             </div>
-
-            <div class="form-group">
-                <label for="feedback-input">Дополнительные пожелания:</label>
-                <textarea 
-                    id="feedback-input" 
-                    class="feedback-input" 
-                    placeholder="Например: быстрое приготовление, азиатская кухня, острые блюда, без молочных продуктов..."
-                    rows="3"
-                ></textarea>
-            </div>
-
-            <div class="form-group">
-                <label for="existing-recipes-input">Исключить рецепты (через запятую):</label>
-                <input 
-                    type="text" 
-                    id="existing-recipes-input" 
-                    class="feedback-input" 
-                    placeholder="Например: омлет, салат, суп"
-                />
-            </div>
-
-            <button id="generate-recipes-btn" class="generate-btn">
-                🍳 Сгенерировать рецепты
-            </button>
-            <span id="generate-status"></span>
         </div>
+        
+        <div class="preferences-loading" id="preferences-loading">
+            <div class="loading-spinner"></div>
+            <span>Загружаем ваши настройки...</span>
+        </div>
+        
+        <div class="param-grid" id="preferences-grid" style="display: none;">
+            <div class="form-group">
+                <label for="dietary-select">Диетические предпочтения:</label>
+                <select id="dietary-select" class="param-select">
+                    <option value="нет">Нет предпочтений</option>
+                    <option value="вегетарианское">Вегетарианское</option>
+                    <option value="веганское">Веганское</option>
+                    <option value="безглютеновое">Безглютеновое</option>
+                    <option value="низкоуглеводное">Низкоуглеводное</option>
+                    <option value="высокобелковое">Высокобелковое</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="difficulty-select">Сложность приготовления:</label>
+                <select id="difficulty-select" class="param-select">
+                    <option value="нет">Любая сложность</option>
+                    <!-- Динамически заполнится из БД -->
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="cooking-time-select">Время приготовления:</label>
+                <select id="cooking-time-select" class="param-select">
+                    <option value="нет">Любое время</option>
+                    <!-- Динамически заполнится из БД -->
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="calorie-level-select">Уровень калорий:</label>
+                <select id="calorie-level-select" class="param-select">
+                    <option value="нет">Любой уровень</option>
+                    <!-- Динамически заполнится из БД -->
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="feedback-input">Дополнительные пожелания:</label>
+            <textarea 
+                id="feedback-input" 
+                class="feedback-input" 
+                placeholder="Например: быстрое приготовление, азиатская кухня, острые блюда, без молочных продуктов..."
+                rows="3"
+            ></textarea>
+        </div>
+
+        <div class="form-group">
+            <label for="existing-recipes-input">Исключить рецепты (через запятую):</label>
+            <input 
+                type="text" 
+                id="existing-recipes-input" 
+                class="feedback-input" 
+                placeholder="Например: омлет, салат, суп"
+            />
+        </div>
+
+        <button id="generate-recipes-btn" class="generate-btn">
+            🍳 Сгенерировать рецепты
+        </button>
+        <span id="generate-status"></span>
     </div>
+</div>
+
+<!-- Передаем начальные предпочтения через шаблон -->
+<script>
+    // Глобальные переменные для предпочтений
+    window.initialPreferences = {
+        userPreferences: {{ preferences.user_preferences | tojson | safe }},
+        hasUserPreferences: {{ (preferences.user_preferences | default({}) | length > 0) | tojson | safe }}
+    };
+</script>
 
     <div id="recipes-result"></div>
     <pre id="response-json"></pre>
@@ -715,129 +922,166 @@
         }
 
         // Функция проверки статуса
-        async function checkStatus() {
-            if (!currentTaskId) {
-                showError('Нет активной задачи');
-                return;
-            }
+async function checkStatus() {
+    if (!currentTaskId) {
+        showError('Нет активной задачи');
+        return;
+    }
 
-            refreshBtn.disabled = true;
-            refreshStatusSpan.textContent = 'Проверяем...';
-            refreshStatusSpan.style.color = '#007bff';
+    refreshBtn.disabled = true;
+    refreshStatusSpan.textContent = 'Проверяем...';
+    refreshStatusSpan.style.color = '#007bff';
 
-            try {
-                // Второй запрос - task_id передается в URL path
-                const resultResponse = await fetch(`/get-result/${currentTaskId}`, {
-                    method: 'GET'
-                });
+    try {
+        // Второй запрос - task_id передается в URL path
+        const resultResponse = await fetch(`/get-result/${currentTaskId}`, {
+            method: 'GET'
+        });
+        
+        const resultData = await resultResponse.json();
+        console.log('Status check response:', resultData);
+        
+        if(resultResponse.ok) {
+            if (resultData.status === 'done') {
+                // Обработка завершена
+                currentStatusSpan.textContent = 'done';
+                refreshStatusSpan.textContent = '✅ Результат получен!';
+                refreshStatusSpan.style.color = '#28a745';
+                refreshBtn.textContent = '🔄 Обновить результат';
                 
-                const resultData = await resultResponse.json();
-                console.log('Status check response:', resultData);
+                currentIngredients = resultData.ingredients || [];
+                displayFinalResult(resultData);
+                showRecipesSection();
                 
-                if(resultResponse.ok) {
-                    if (resultData.status === 'done') {
-                        // Обработка завершена
-                        currentStatusSpan.textContent = 'done';
-                        refreshStatusSpan.textContent = '✅ Результат получен!';
-                        refreshStatusSpan.style.color = '#28a745';
-                        refreshBtn.textContent = '🔄 Обновить результат';
-                        
-                        currentIngredients = resultData.ingredients || [];
-                        displayFinalResult(resultData);
-                        showRecipesSection();
-                        
-                        // Отключаем авто-обновление при завершении
-                        autoRefreshCheckbox.checked = false;
-                        clearInterval(autoRefreshInterval);
-                    } else if (resultData.status === 'processing') {
-                        // Все еще обрабатывается
-                        currentStatusSpan.textContent = 'processing';
-                        refreshStatusSpan.textContent = '⏳ Обработка еще не завершена';
-                        refreshStatusSpan.style.color = '#ffc107';
-                        refreshBtn.textContent = '🔄 Проверить снова';
-                        hideRecipesSection();
-                    } else if (resultData.status === 'error') {
-                        currentStatusSpan.textContent = 'error';
-                        refreshStatusSpan.textContent = '❌ Ошибка обработки';
-                        refreshStatusSpan.style.color = '#dc3545';
-                        showError(`Ошибка при обработке: ${resultData.error}`);
-                    }
-                } else {
-                    throw new Error(resultData.detail || 'Ошибка при проверке статуса');
-                }
+                // ПОКАЗЫВАЕМ УВЕДОМЛЕНИЕ ОБ ОБРАБОТКЕ ФОТО
+                showPhotoProcessedNotification(currentTaskId);
                 
-            } catch (error) {
-                refreshStatusSpan.textContent = '❌ Ошибка при проверке';
+                // Отключаем авто-обновление при завершении
+                autoRefreshCheckbox.checked = false;
+                clearInterval(autoRefreshInterval);
+            } else if (resultData.status === 'processing') {
+                // Все еще обрабатывается
+                currentStatusSpan.textContent = 'processing';
+                refreshStatusSpan.textContent = '⏳ Обработка еще не завершена';
+                refreshStatusSpan.style.color = '#ffc107';
+                refreshBtn.textContent = '🔄 Проверить снова';
+                hideRecipesSection();
+            } else if (resultData.status === 'error') {
+                currentStatusSpan.textContent = 'error';
+                refreshStatusSpan.textContent = '❌ Ошибка обработки';
                 refreshStatusSpan.style.color = '#dc3545';
-                console.error('Error checking status:', error);
-            } finally {
-                refreshBtn.disabled = false;
-                
-                // Автоматически очищаем статус через 3 секунды
-                setTimeout(() => {
-                    if (refreshStatusSpan.textContent.includes('Ошибка') || 
-                        refreshStatusSpan.textContent.includes('Проверяем')) {
-                        refreshStatusSpan.textContent = '';
-                    }
-                }, 3000);
+                showError(`Ошибка при обработке: ${resultData.error}`);
+                showErrorNotification(`Ошибка обработки фото: ${resultData.error}`);
             }
+        } else {
+            throw new Error(resultData.detail || 'Ошибка при проверке статуса');
         }
-
+        
+    } catch (error) {
+        refreshStatusSpan.textContent = '❌ Ошибка при проверке';
+        refreshStatusSpan.style.color = '#dc3545';
+        console.error('Error checking status:', error);
+        showErrorNotification('Ошибка при проверке статуса обработки');
+    } finally {
+        refreshBtn.disabled = false;
+        
+        // Автоматически очищаем статус через 3 секунды
+        setTimeout(() => {
+            if (refreshStatusSpan.textContent.includes('Ошибка') || 
+                refreshStatusSpan.textContent.includes('Проверяем')) {
+                refreshStatusSpan.textContent = '';
+            }
+        }, 3000);
+    }
+}
         // Функция генерации рецептов
-        async function generateRecipes() {
-            if (!currentTaskId) {
-                showRecipesError('Нет активной задачи');
-                return;
+// Функция генерации рецептов
+async function generateRecipes() {
+    if (!currentTaskId) {
+        showRecipesError('Нет активной задачи');
+        showErrorNotification('Нет активной задачи для генерации рецептов');
+        return;
+    }
+
+    generateRecipesBtn.disabled = true;
+    generateStatusSpan.textContent = 'Генерируем рецепты...';
+    generateStatusSpan.style.color = '#007bff';
+
+    // Показываем уведомление о начале генерации
+    const processingNotification = showProcessingNotification('Идет генерация рецептов на основе распознанных ингредиентов...', 0);
+
+    try {
+        // Получаем значения из селекторов (используем title из БД)
+        const cookingTime = document.getElementById('cooking-time-select').value;
+        const difficulty = document.getElementById('difficulty-select').value;
+        const calorieLevel = document.getElementById('calorie-level-select').value;
+        
+        console.log('🔧 Используемые настройки:', {
+            cookingTime,
+            difficulty,
+            calorieLevel
+        });
+
+        // Создаем FormData для передачи параметров
+        const formData = new FormData();
+        formData.append('dietary', dietarySelect.value);
+        formData.append('user_feedback', feedbackInput.value.trim() || 'нет');
+        formData.append('preferred_difficulty', difficulty);
+        formData.append('preferred_cooking_time', cookingTime);
+        formData.append('preferred_calorie_level', calorieLevel);
+        formData.append('existing_recipes', existingRecipesInput.value.trim() || 'нет');
+        /*
+        // Выбираем endpoint в зависимости от режима
+        const testMode = document.getElementById('test-mode')?.checked ?? true;
+        const endpoint = testMode ? 'generate-test-recipes' : 'generate-recipes';
+        */
+       // СТАЛО:
+        const endpoint = 'generate-recipes';
+        const response = await fetch(`/${endpoint}/${currentTaskId}`, {
+            method: 'POST',
+            body: formData
+        });
+        
+        const resultData = await response.json();
+        console.log('Generate recipes response:', resultData);
+        
+        if(response.ok) {
+            generateStatusSpan.textContent = '✅ Рецепты сгенерированы!';
+            generateStatusSpan.style.color = '#28a745';
+            displayRecipesResult(resultData);
+            
+            // Убираем уведомление о процессе и показываем успешное
+            if (processingNotification) {
+                hideNotification(processingNotification);
             }
-
-            generateRecipesBtn.disabled = true;
-            generateStatusSpan.textContent = 'Генерируем рецепты...';
-            generateStatusSpan.style.color = '#007bff';
-
-            try {
-                // Создаем FormData для передачи параметров
-                const formData = new FormData();
-                formData.append('dietary', dietarySelect.value);
-                formData.append('user_feedback', feedbackInput.value.trim() || 'нет');
-                formData.append('preferred_difficulty', difficultySelect.value);
-                formData.append('preferred_cooking_time', cookingTimeSelect.value);
-                formData.append('preferred_calorie_level', calorieLevelSelect.value);
-                formData.append('existing_recipes', existingRecipesInput.value.trim() || 'нет');
-
-                // Третий запрос - task_id в path и form data
-                const response = await fetch(`/generate-recipes/${currentTaskId}`, {
-                    method: 'POST',
-                    body: formData
-                });
-                
-                const resultData = await response.json();
-                console.log('Generate recipes response:', resultData);
-                
-                if(response.ok) {
-                    generateStatusSpan.textContent = '✅ Рецепты сгенерированы!';
-                    generateStatusSpan.style.color = '#28a745';
-                    displayRecipesResult(resultData);
-                } else {
-                    if (response.status === 429) {
-                        throw new Error('Превышен лимит запросов. Пожалуйста, подождите несколько минут и попробуйте снова.');
-                    } else {
-                        throw new Error(resultData.detail || 'Ошибка при генерации рецептов');
-                    }
-                }
-                
-            } catch (error) {
-                generateStatusSpan.textContent = '❌ ' + error.message;
-                generateStatusSpan.style.color = '#dc3545';
-                console.error('Error generating recipes:', error);
-            } finally {
-                generateRecipesBtn.disabled = false;
-                
-                // Автоматически очищаем статус через 5 секунды
-                setTimeout(() => {
-                    generateStatusSpan.textContent = '';
-                }, 5000);
-            }
+            
+            // ПОКАЗЫВАЕМ УВЕДОМЛЕНИЕ О ГЕНЕРАЦИИ РЕЦЕПТОВ
+            const recipesCount = resultData.recipes ? resultData.recipes.length : 0;
+            showRecipesGeneratedNotification(recipesCount);
+            
+        } else {
+            throw new Error(resultData.detail || 'Ошибка при генерации рецептов');
         }
+        
+    } catch (error) {
+        generateStatusSpan.textContent = '❌ ' + error.message;
+        generateStatusSpan.style.color = '#dc3545';
+        console.error('Error generating recipes:', error);
+        
+        // Убираем уведомление о процессе и показываем ошибку
+        if (processingNotification) {
+            hideNotification(processingNotification);
+        }
+        showErrorNotification('Ошибка при генерации рецептов: ' + error.message);
+    } finally {
+        generateRecipesBtn.disabled = false;
+        
+        // Автоматически очищаем статус через 5 секунды
+        setTimeout(() => {
+            generateStatusSpan.textContent = '';
+        }, 5000);
+    }
+}
 
         // Функция отображения финального результата
 function displayFinalResult(data) {
@@ -1090,6 +1334,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     saveStatus.textContent = '✅ ' + result.message;
                     saveStatus.style.color = '#28a745';
                     
+                    // ПОКАЗЫВАЕМ УВЕДОМЛЕНИЕ О СОХРАНЕНИИ
+                    const savedCount = result.saved_recipes ? result.saved_recipes.length : 0;
+                    showRecipesSavedNotification(savedCount);
+                    
                     // Показываем список сохраненных рецептов
                     if (result.saved_recipes && result.saved_recipes.length > 0) {
                         const savedList = result.saved_recipes.map(recipe => 
@@ -1108,6 +1356,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 saveStatus.textContent = '❌ ' + error.message;
                 saveStatus.style.color = '#dc3545';
                 submitBtn.disabled = false;
+                showErrorNotification('Ошибка при сохранении рецептов: ' + error.message);
             }
         });
     }
@@ -1153,6 +1402,315 @@ document.addEventListener('DOMContentLoaded', function() {
             hideRecipesSection();
             progressBar.style.display = 'none';
         }
+        // Функции для работы с уведомлениями
+function showNotification(type, title, message, duration = 5000) {
+    const container = document.getElementById('notification-container');
+    if (!container) return;
+    
+    const notification = document.createElement('div');
+    notification.className = `notification ${type}`;
+    
+    const icons = {
+        success: '✅',
+        info: 'ℹ️',
+        warning: '⚠️',
+        error: '❌'
+    };
+    
+    notification.innerHTML = `
+        <div class="notification-icon">${icons[type] || '💡'}</div>
+        <div class="notification-content">
+            <div class="notification-title">${title}</div>
+            <div class="notification-message">${message}</div>
+            ${duration > 0 ? `<div class="notification-progress">
+                <div class="notification-progress-bar" style="width: 100%"></div>
+            </div>` : ''}
+        </div>
+        <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+    `;
+    
+    container.appendChild(notification);
+    
+    // Анимация появления
+    setTimeout(() => {
+        notification.classList.add('show');
+    }, 100);
+    
+    // Автоматическое скрытие
+    if (duration > 0) {
+        const progressBar = notification.querySelector('.notification-progress-bar');
+        if (progressBar) {
+            let width = 100;
+            const interval = duration / 100;
+            const timer = setInterval(() => {
+                width -= 1;
+                progressBar.style.width = width + '%';
+                if (width <= 0) {
+                    clearInterval(timer);
+                    hideNotification(notification);
+                }
+            }, interval);
+        } else {
+            setTimeout(() => {
+                hideNotification(notification);
+            }, duration);
+        }
+    }
+    
+    return notification;
+}
+
+function hideNotification(notification) {
+    if (!notification) return;
+    
+    notification.classList.remove('show');
+    notification.classList.add('hide');
+    
+    setTimeout(() => {
+        if (notification.parentElement) {
+            notification.parentElement.removeChild(notification);
+        }
+    }, 300);
+}
+
+// Функция показа уведомления об успешной обработке фото
+function showPhotoProcessedNotification(taskId) {
+    showNotification(
+        'success',
+        '🎉 Фото успешно обработано!',
+        `Идентификатор задачи: ${taskId}<br>Ингредиенты распознаны и готовы к генерации рецептов.`,
+        6000
+    );
+}
+
+// Функция показа уведомления о генерации рецептов
+function showRecipesGeneratedNotification(recipesCount) {
+    showNotification(
+        'success',
+        '🍳 Рецепты сгенерированы!',
+        `Создано ${recipesCount} рецептов.<br>Теперь вы можете отмечать выполненные шаги.`,
+        6000
+    );
+}
+
+// Функция показа уведомления о сохранении в историю
+function showRecipesSavedNotification(savedCount) {
+    showNotification(
+        'success',
+        '📚 Рецепты сохранены!',
+        `${savedCount} рецептов добавлено в вашу историю.<br>Вы можете просмотреть их в личном кабинете.`,
+        5000
+    );
+}
+
+// Функция показа уведомления об ошибке
+function showErrorNotification(message) {
+    showNotification(
+        'error',
+        '❌ Ошибка',
+        message,
+        8000
+    );
+}
+
+// Функция показа уведомления о процессе
+function showProcessingNotification(message, duration = 0) {
+    return showNotification(
+        'info',
+        '⏳ Обработка',
+        message,
+        duration
+    );
+}
+// Функция загрузки предпочтений из базы данных
+async function loadPreferences() {
+    const loadingElement = document.getElementById('preferences-loading');
+    const gridElement = document.getElementById('preferences-grid');
+    const userPreferencesInfo = document.getElementById('user-preferences-info');
+    
+    try {
+        console.log('🔧 Загружаем предпочтения из базы данных...');
+        
+        const response = await fetch('/api/preferences');
+        const preferencesData = await response.json();
+        
+        if (response.ok) {
+            console.log('✅ Предпочтения загружены:', preferencesData);
+            
+            const allPreferences = preferencesData.all_preferences;
+            const userPreferences = preferencesData.user_preferences;
+            const userId = preferencesData.user_id;
+            
+            // Заполняем селекторы данными из БД
+            fillSelectOptions('cooking-time-select', allPreferences.cooking_times, 'нет', 'Любое время');
+            fillSelectOptions('difficulty-select', allPreferences.difficulties, 'нет', 'Любая сложность');
+            fillSelectOptions('calorie-level-select', allPreferences.calorie_contents, 'нет', 'Любой уровень');
+            
+            // Устанавливаем предпочтения пользователя если они есть
+            if (userPreferences && Object.keys(userPreferences).length > 0) {
+                setUserPreferences(userPreferences);
+                userPreferencesInfo.style.display = 'block';
+                
+                // Обновляем текст бейджа с информацией о пользователе
+                const badgeText = userPreferencesInfo.querySelector('.badge-text');
+                if (badgeText && userId) {
+                    badgeText.textContent = `Используются ваши сохраненные предпочтения (ID: ${userId})`;
+                }
+                
+                showNotification('success', '⭐ Ваши предпочтения загружены', 
+                                'Используются ваши сохраненные настройки', 3000);
+            } else {
+                if (userId) {
+                    showNotification('info', '⚙️ Стандартные настройки', 
+                                    'У вас нет сохраненных предпочтений. Используются стандартные настройки.', 3000);
+                } else {
+                    showNotification('info', '⚙️ Гостевой режим', 
+                                    'Вы не авторизованы. Используются стандартные настройки.', 3000);
+                }
+            }
+            
+            // Показываем сетку и скрываем индикатор загрузки
+            loadingElement.style.display = 'none';
+            gridElement.style.display = 'grid';
+            
+        } else {
+            throw new Error('Ошибка при загрузке предпочтений');
+        }
+        
+    } catch (error) {
+        console.error('❌ Ошибка загрузки предпочтений:', error);
+        
+        // Используем начальные предпочтения из шаблона
+        if (window.initialPreferences && window.initialPreferences.hasUserPreferences) {
+            setUserPreferences(window.initialPreferences.userPreferences);
+            userPreferencesInfo.style.display = 'block';
+        }
+        
+        // Показываем fallback варианты
+        fillSelectOptions('cooking-time-select', [
+            {id: 1, title: 'быстро (<15 мин)'},
+            {id: 2, title: 'средне (15-30 мин)'},
+            {id: 3, title: 'долго (>30 мин)'}
+        ], 'нет', 'Любое время');
+        
+        fillSelectOptions('difficulty-select', [
+            {id: 1, title: 'легко'},
+            {id: 2, title: 'средне'},
+            {id: 3, title: 'сложно'}
+        ], 'нет', 'Любая сложность');
+        
+        fillSelectOptions('calorie-level-select', [
+            {id: 1, title: 'низкокалорийное'},
+            {id: 2, title: 'среднекалорийное'},
+            {id: 3, title: 'высококалорийное'}
+        ], 'нет', 'Любой уровень');
+        
+        loadingElement.style.display = 'none';
+        gridElement.style.display = 'grid';
+        
+        showNotification('warning', '⚠️ Используем стандартные настройки', 
+                        'Не удалось загрузить настройки из базы данных. Используются стандартные значения.', 5000);
+    }
+}
+
+// Функция установки предпочтений пользователя
+function setUserPreferences(userPreferences) {
+    console.log('🔧 Устанавливаем предпочтения пользователя:', userPreferences);
+    
+    // Устанавливаем значения в селекторы на основе title из связанных таблиц
+    if (userPreferences.preferred_cooking_time) {
+        setSelectValue('cooking-time-select', userPreferences.preferred_cooking_time);
+    }
+    
+    if (userPreferences.preferred_difficulty) {
+        setSelectValue('difficulty-select', userPreferences.preferred_difficulty);
+    }
+    
+    if (userPreferences.preferred_calorie_level) {
+        setSelectValue('calorie-level-select', userPreferences.preferred_calorie_level);
+    }
+    
+    // Диетические предпочтения пока оставляем по умолчанию, 
+    // так как их нет в вашей структуре User таблицы
+}
+
+// Функция установки значения в селектор
+function setSelectValue(selectId, value) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    
+    // Приводим значение к нижнему регистру для сравнения
+    const valueLower = value.toLowerCase().trim();
+    
+    // Ищем точное совпадение
+    for (let i = 0; i < select.options.length; i++) {
+        const optionValue = select.options[i].value.toLowerCase().trim();
+        if (optionValue === valueLower) {
+            select.selectedIndex = i;
+            console.log(`✅ Установлено точное значение для ${selectId}: "${value}"`);
+            
+            // Добавляем визуальное выделение
+            select.style.borderColor = '#28a745';
+            select.style.boxShadow = '0 0 0 0.2rem rgba(40, 167, 69, 0.25)';
+            return;
+        }
+    }
+    
+    // Если точного совпадения нет, ищем частичное
+    for (let i = 0; i < select.options.length; i++) {
+        const optionValue = select.options[i].value.toLowerCase().trim();
+        if (optionValue.includes(valueLower) || valueLower.includes(optionValue)) {
+            select.selectedIndex = i;
+            console.log(`✅ Установлено приблизительное значение для ${selectId}: "${select.options[i].value}" вместо "${value}"`);
+            
+            // Добавляем визуальное выделение
+            select.style.borderColor = '#ffc107';
+            select.style.boxShadow = '0 0 0 0.2rem rgba(255, 193, 7, 0.25)';
+            return;
+        }
+    }
+    
+    console.log(`⚠️ Не удалось установить значение для ${selectId}: "${value}"`);
+}
+
+// Функция заполнения селектора опциями
+function fillSelectOptions(selectId, options, defaultValue, defaultText) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    
+    // Очищаем все опции
+    select.innerHTML = '';
+    
+    // Добавляем опцию по умолчанию
+    const defaultOption = document.createElement('option');
+    defaultOption.value = defaultValue;
+    defaultOption.textContent = defaultText;
+    select.appendChild(defaultOption);
+    
+    // Добавляем опции из базы данных
+    options.forEach(option => {
+        const optionElement = document.createElement('option');
+        optionElement.value = option.title; // Используем title как значение
+        optionElement.textContent = option.title;
+        optionElement.setAttribute('data-id', option.id); // Сохраняем ID для возможного использования
+        select.appendChild(optionElement);
+    });
+    
+    console.log(`✅ Селектор ${selectId} заполнен: ${options.length} опций`);
+}
+
+// Функция показа секции рецептов (обновленная)
+function showRecipesSection() {
+    recipesSection.style.display = 'block';
+    
+    // Загружаем предпочтения при первом показе секции
+    if (!window.preferencesLoaded) {
+        loadPreferences();
+        window.preferencesLoaded = true;
+    }
+}
     </script>
+    <!-- Контейнер для уведомлений -->
+<div class="notification-container" id="notification-container"></div>
 </body>
 </html>

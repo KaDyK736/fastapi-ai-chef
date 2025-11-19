@@ -1,4 +1,5 @@
 import asyncio
+import json
 from typing import List
 from fastapi import FastAPI, File, HTTPException, Body, status, Request, Form,UploadFile
 from fastapi.responses import JSONResponse, HTMLResponse
@@ -444,6 +445,7 @@ async def complete_recipe(filename: str, request: Request):
     return RedirectResponse(url=f"/results/{filename}", status_code=303)
 '''
 #история
+# История
 @app.get("/history", response_class=HTMLResponse)
 async def get_history(request: Request):
     id_user = get_current_user(request)
@@ -454,17 +456,31 @@ async def get_history(request: Request):
     cursor = con.cursor()
 
     cursor.execute("""
-        SELECT h.id_history, r.title, r.description, h.favorite
+        SELECT 
+            h.id_history, 
+            r.title, 
+            r.description, 
+            h.favorite,
+            c.comment
         FROM History h
         JOIN Recipes r ON h.id_recipes = r.id_recipes
+        LEFT JOIN Comment c ON c.id_recipe = r.id_recipes AND c.id_user = h.id_user
         WHERE h.id_user = ? AND h.done = 1
         ORDER BY h.id_history DESC
     """, (id_user,))
     rows = cursor.fetchall()
     con.close()
 
-    history = [{"id_history": row[0], "title": row[1], "description": row[2], "favorite": row[3]} for row in rows]
-
+    history = [
+        {
+            "id_history": row[0], 
+            "title": row[1], 
+            "description": row[2], 
+            "favorite": row[3],
+            "comment": row[4]  # Комментарий может быть None
+        } 
+        for row in rows
+    ]
 
     return templates.TemplateResponse("history.html", {"request": request, "history": history})
 
@@ -495,6 +511,107 @@ async def toggle_favorite(id_history: int, request: Request):
     # Перенаправляем обратно на страницу истории
     return RedirectResponse(url="/history", status_code=303)
 
+# Эндпоинты для комментариев
+@app.post("/history/comment/{id_history}")
+async def add_comment(id_history: int, request: Request, comment: str = Form("")):
+    id_user = get_current_user(request)
+    if not id_user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    # Очищаем комментарий от лишних пробелов
+    comment = comment.strip()
+    
+    if not comment:
+        # Если комментарий пустой, удаляем его
+        return await delete_comment(id_history, request)
+
+    con = sqlite3.connect("../bd/my_database.db")
+    cursor = con.cursor()
+
+    try:
+        # Проверяем, кому принадлежит запись истории
+        cursor.execute("""
+            SELECT h.id_user, h.id_recipes 
+            FROM History h 
+            WHERE h.id_history = ?
+        """, (id_history,))
+        row = cursor.fetchone()
+        
+        if not row or row[0] != id_user:
+            con.close()
+            raise HTTPException(status_code=403, detail="Forbidden")
+
+        id_recipes = row[1]
+
+        # Проверяем, есть ли уже комментарий
+        cursor.execute("""
+            SELECT id_comment FROM Comment 
+            WHERE id_user = ? AND id_recipe = ?
+        """, (id_user, id_recipes))
+        
+        existing_comment = cursor.fetchone()
+
+        if existing_comment:
+            # Обновляем существующий комментарий
+            cursor.execute("""
+                UPDATE Comment SET comment = ? 
+                WHERE id_comment = ?
+            """, (comment, existing_comment[0]))
+        else:
+            # Добавляем новый комментарий
+            cursor.execute("""
+                INSERT INTO Comment (id_user, id_recipe, comment) 
+                VALUES (?, ?, ?)
+            """, (id_user, id_recipes, comment))
+
+        con.commit()
+        con.close()
+
+        # Перенаправляем обратно на страницу истории
+        return RedirectResponse(url="/history", status_code=303)
+
+    except Exception as e:
+        con.close()
+        raise HTTPException(status_code=500, detail=f"Ошибка при сохранении комментария: {str(e)}")
+
+@app.delete("/history/comment/{id_history}")
+async def delete_comment(id_history: int, request: Request):
+    id_user = get_current_user(request)
+    if not id_user:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    con = sqlite3.connect("../bd/my_database.db")
+    cursor = con.cursor()
+
+    try:
+        # Проверяем, кому принадлежит запись истории и получаем id_recipe
+        cursor.execute("""
+            SELECT h.id_user, h.id_recipes 
+            FROM History h 
+            WHERE h.id_history = ?
+        """, (id_history,))
+        row = cursor.fetchone()
+        
+        if not row or row[0] != id_user:
+            con.close()
+            raise HTTPException(status_code=403, detail="Forbidden")
+
+        id_recipes = row[1]
+
+        # Удаляем комментарий
+        cursor.execute("""
+            DELETE FROM Comment 
+            WHERE id_user = ? AND id_recipe = ?
+        """, (id_user, id_recipes))
+
+        con.commit()
+        con.close()
+
+        return {"success": True, "message": "Комментарий удален"}
+
+    except Exception as e:
+        con.close()
+        raise HTTPException(status_code=500, detail=f"Ошибка при удалении комментария: {str(e)}")
 #избранное
 @app.get("/favorite", response_class=HTMLResponse)
 async def get_favorites(request: Request):
@@ -554,6 +671,13 @@ COOK_FROM_IMAGE_URL = "http://127.0.0.1:8001/cook-from-image/"
 
 # Путь к базе данных
 DB_PATH = "../bd/my_database.db"
+
+import os
+from pathlib import Path
+
+# Создаем необходимые директории
+Path("./local_recipes").mkdir(exist_ok=True)
+Path("./recipes").mkdir(exist_ok=True)
 
 def get_forbidden_products(user_id: int) -> List[str]:
     """
@@ -619,10 +743,94 @@ def filter_ingredients_by_forbidden(ingredients: List[str], forbidden_products: 
     
     return filtered_ingredients
 
-# Страница загрузки файла
+def get_cooking_times():
+    """Получает варианты времени приготовления из базы данных"""
+    try:
+        if not os.path.exists(DB_PATH):
+            print(f"⚠️ База данных не найдена по пути: {DB_PATH}")
+            return []
+        
+        con = sqlite3.connect(DB_PATH)
+        cursor = con.cursor()
+        cursor.execute("SELECT id_cooking_time, title FROM CookingTime")
+        cooking_times = cursor.fetchall()
+        con.close()
+        
+        print(f"🔧 Получено вариантов времени приготовления: {len(cooking_times)}")
+        return cooking_times
+        
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка базы данных при получении времени приготовления: {e}")
+        return []
+    except Exception as e:
+        print(f"❌ Неожиданная ошибка при получении времени приготовления: {e}")
+        return []
+
+def get_difficulties():
+    """Получает варианты сложности из базы данных"""
+    try:
+        if not os.path.exists(DB_PATH):
+            print(f"⚠️ База данных не найдена по пути: {DB_PATH}")
+            return []
+        
+        con = sqlite3.connect(DB_PATH)
+        cursor = con.cursor()
+        cursor.execute("SELECT id_difficulty, title FROM Difficulty")
+        difficulties = cursor.fetchall()
+        con.close()
+        
+        print(f"🔧 Получено вариантов сложности: {len(difficulties)}")
+        return difficulties
+        
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка базы данных при получении сложности: {e}")
+        return []
+    except Exception as e:
+        print(f"❌ Неожиданная ошибка при получении сложности: {e}")
+        return []
+
+def get_calorie_contents():
+    """Получает варианты калорийности из базы данных"""
+    try:
+        if not os.path.exists(DB_PATH):
+            print(f"⚠️ База данных не найдена по пути: {DB_PATH}")
+            return []
+        
+        con = sqlite3.connect(DB_PATH)
+        cursor = con.cursor()
+        cursor.execute("SELECT id_calorie_content, title FROM CalorieContent")
+        calorie_contents = cursor.fetchall()
+        con.close()
+        
+        print(f"🔧 Получено вариантов калорийности: {len(calorie_contents)}")
+        return calorie_contents
+        
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка базы данных при получении калорийности: {e}")
+        return []
+    except Exception as e:
+        print(f"❌ Неожиданная ошибка при получении калорийности: {e}")
+        return []
+    
+
+def get_recipe_preferences():
+    """Получает все предпочтения для рецептов из базы данных"""
+    return {
+        "cooking_times": get_cooking_times(),
+        "difficulties": get_difficulties(),
+        "calorie_contents": get_calorie_contents()
+    }
+
 @app.get("/upload", response_class=HTMLResponse)
 async def get_upload_form(request: Request):
-    return templates.TemplateResponse("upload.html", {"request": request})
+    # Получаем ID пользователя и его предпочтения
+    user_id = get_current_user(request)
+    preferences_data = get_all_preferences_with_user(user_id)
+    
+    return templates.TemplateResponse("upload.html", {
+        "request": request,
+        "preferences": preferences_data
+    })
 
 # Первый запрос - отправка файла и получение task_id
 @app.post("/start-processing")
@@ -838,6 +1046,15 @@ async def generate_recipes(
                     else:
                         ingredients = []
                     
+                    # Сохраняем рецепты локально для последующего использования
+                    local_recipes_path = Path(f"./local_recipes/{task_id}_recipes.json")
+                    local_recipes_path.parent.mkdir(parents=True, exist_ok=True)
+                    
+                    with open(local_recipes_path, "w", encoding="utf-8") as f:
+                        json.dump(result_data, f, ensure_ascii=False, indent=2)
+                    
+                    print(f"💾 Рецепты сохранены локально: {local_recipes_path}")
+                    
                     return {
                         "ingredients": ingredients,
                         "raw_ingredients": ingredients_data,
@@ -847,7 +1064,7 @@ async def generate_recipes(
                         "preferred_cooking_time": result_data.get("preferred_cooking_time", ""),
                         "preferred_difficulty": result_data.get("preferred_difficulty", ""),
                         "excluded_recipes": result_data.get("excluded_recipes", ""),
-                        "saved_to": result_data.get("saved_to", ""),
+                        "saved_to": str(local_recipes_path),  # Сохраняем локальный путь
                         "forbidden_products_considered": forbidden_products if forbidden_products else [],
                         "task_id": task_id
                     }
@@ -927,22 +1144,33 @@ async def complete_recipe(task_id: str, request: Request):
             raise HTTPException(status_code=401, detail="Пользователь не авторизован")
 
         print(f"🔧 Сохранение завершенных рецептов для пользователя {user_id}, task_id: {task_id}")
+        print(f"🔧 Полученные данные формы: {dict(form)}")
         
-        # Получаем данные о рецептах из JSON файла
-        recipes_path = Path(f"./recipes/{task_id}_recipes.json")
-        if not recipes_path.exists():
-            raise HTTPException(status_code=404, detail="Файл с рецептами не найден")
+        # Получаем данные о рецептах из локального JSON файла
+        local_recipes_path = Path(f"./local_recipes/{task_id}_recipes.json")
+        if not local_recipes_path.exists():
+            print(f"❌ Файл не найден: {local_recipes_path}")
+            # Пробуем альтернативный путь (старый формат)
+            alternative_path = Path(f"./recipes/{task_id}_recipes.json")
+            if alternative_path.exists():
+                local_recipes_path = alternative_path
+                print(f"🔧 Найден альтернативный путь: {alternative_path}")
+            else:
+                raise HTTPException(status_code=404, detail=f"Файл с рецептами не найден. Искали: {local_recipes_path}")
 
-        with open(recipes_path, "r", encoding="utf-8") as f:
+        with open(local_recipes_path, "r", encoding="utf-8") as f:
             recipes_data = json.load(f)
 
         recipes = recipes_data.get("recipes", [])
+        print(f"🔧 Найдено рецептов: {len(recipes)}")
+        
         completed_recipe_indexes = set()
 
         # Определяем, какие рецепты пользователь выполнил, проверяя все steps
         for i, recipe in enumerate(recipes):
             steps_count = len(recipe.get("steps", []))
             if steps_count == 0:
+                print(f"⚠️ У рецепта {i} нет шагов приготовления")
                 continue
                 
             selected_steps = form.getlist(f"completed_steps_{i}")
@@ -963,12 +1191,15 @@ async def complete_recipe(task_id: str, request: Request):
             recipe = recipes[i]
             recipe_name = recipe.get("name", f"Рецепт {i+1}")
             
+            print(f"🔧 Обрабатываем рецепт: {recipe_name}")
+            
             # Проверяем есть ли рецепт в таблице Recipes
             cursor.execute("SELECT id_recipes FROM Recipes WHERE title=?", (recipe_name,))
             row = cursor.fetchone()
 
             if row:
                 id_recipes = row[0]
+                print(f"🔧 Рецепт уже существует в базе, id: {id_recipes}")
             else:
                 # Если рецепта нет, добавляем
                 steps_text = "\n".join([step.get("instruction", "") for step in recipe.get("steps", [])])
@@ -976,12 +1207,16 @@ async def complete_recipe(task_id: str, request: Request):
                 difficulty = recipe.get("difficulty", "")
                 calorie_level = recipe.get("calorie_level", "")
                 
+                print(f"🔧 Добавляем новый рецепт: {recipe_name}")
+                print(f"🔧 Время приготовления: {cooking_time}")
+                print(f"🔧 Сложность: {difficulty}")
+                
                 cursor.execute(
                     "INSERT INTO Recipes (title, description, cooking_time, difficulty, calorie_level) VALUES (?, ?, ?, ?, ?)",
                     (recipe_name, steps_text, cooking_time, difficulty, calorie_level)
                 )
                 id_recipes = cursor.lastrowid
-                print(f"📝 Добавлен новый рецепт в базу: {recipe_name}")
+                print(f"📝 Добавлен новый рецепт в базу: {recipe_name}, id: {id_recipes}")
 
             # Проверяем, нет ли уже такой записи в истории
             cursor.execute(
@@ -993,7 +1228,7 @@ async def complete_recipe(task_id: str, request: Request):
             if not existing_record:
                 # Добавляем запись в историю выполнения
                 cursor.execute(
-                    "INSERT INTO History (id_user, id_recipes, favorite, done, completion_date) VALUES (?, ?, ?, ?, datetime('now'))",
+                    "INSERT INTO History (id_user, id_recipes, favorite, done) VALUES (?, ?, ?, ?)",
                     (user_id, id_recipes, 0, 1)
                 )
                 saved_recipes.append(recipe_name)
@@ -1011,6 +1246,255 @@ async def complete_recipe(task_id: str, request: Request):
             "task_id": task_id
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"❌ Ошибка при сохранении рецептов: {str(e)}")
+        import traceback
+        print(f"❌ Traceback: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Ошибка при сохранении рецептов: {str(e)}")
+    
+
+    # Тестовый endpoint для генерации рецептов (заглушка)
+@app.post("/generate-test-recipes/{task_id}")
+async def generate_test_recipes(
+    request: Request,
+    task_id: str,
+    dietary: str = Form("нет"),
+    user_feedback: str = Form("нет"),
+    preferred_calorie_level: str = Form("нет"),
+    preferred_cooking_time: str = Form("нет"),
+    preferred_difficulty: str = Form("нет"),
+    existing_recipes: str = Form("нет")
+):
+    """
+    Тестовый endpoint для демонстрации функционала без вызова внешнего API
+    """
+    print(f"🔧 Тестовая генерация рецептов для task_id: {task_id}")
+    
+    # Получаем запрещенные продукты пользователя
+    user_id = get_current_user(request)
+    forbidden_products = get_forbidden_products(user_id)
+    
+    # Тестовые данные рецептов
+    test_recipes = [
+        {
+            "name": "Курица с брокколи в соусе терияки",
+            "ingredients": [
+                {"name": "куриная грудка", "amount": "300 г"},
+                {"name": "брокколи", "amount": "200 г"},
+                {"name": "соус терияки", "amount": "3 ст. ложки"},
+                {"name": "чеснок", "amount": "2 зубчика"},
+                {"name": "имбирь", "amount": "1 ч. ложка"},
+                {"name": "растительное масло", "amount": "2 ст. ложки"}
+            ],
+            "steps": [
+                {"order": 1, "instruction": "Куриную грудку нарезать кубиками. (5 минут)"},
+                {"order": 2, "instruction": "Брокколи разобрать на соцветия. (3 минуты)"},
+                {"order": 3, "instruction": "Разогреть сковороду с маслом, обжарить курицу до золотистой корочки. (10 минут)"},
+                {"order": 4, "instruction": "Добавить чеснок и имбирь, обжарить 1 минуту. (1 минута)"},
+                {"order": 5, "instruction": "Добавить брокколи и соус терияки, тушить 7-10 минут. (10 минут)"}
+            ],
+            "cooking_time": "29 минут",
+            "difficulty": "легко",
+            "calorie_content": {
+                "kcal": 250,
+                "protein_g": 28,
+                "fat_g": 10,
+                "carb_g": 12
+            },
+            "calorie_level": "среднекалорийное"
+        },
+        {
+            "name": "Запеченная брокколи с сыром",
+            "ingredients": [
+                {"name": "брокколи", "amount": "400 г"},
+                {"name": "сыр чеддер", "amount": "100 г"},
+                {"name": "сливки", "amount": "100 мл"},
+                {"name": "чеснок", "amount": "2 зубчика"},
+                {"name": "оливковое масло", "amount": "2 ст. ложки"},
+                {"name": "соль", "amount": "по вкусу"},
+                {"name": "перец", "amount": "по вкусу"}
+            ],
+            "steps": [
+                {"order": 1, "instruction": "Разогреть духовку до 200°C. (5 минут)"},
+                {"order": 2, "instruction": "Брокколи разобрать на соцветия, выложить в форму для запекания. (5 минут)"},
+                {"order": 3, "instruction": "Полить оливковым маслом, посолить и поперчить. (2 минуты)"},
+                {"order": 4, "instruction": "Запекать 15 минут. (15 минут)"},
+                {"order": 5, "instruction": "Достать, посыпать тертым сыром, полить сливками. (3 минуты)"},
+                {"order": 6, "instruction": "Запекать еще 5 минут до золотистой корочки. (5 минут)"}
+            ],
+            "cooking_time": "35 минут",
+            "difficulty": "легко",
+            "calorie_content": {
+                "kcal": 180,
+                "protein_g": 12,
+                "fat_g": 14,
+                "carb_g": 8
+            },
+            "calorie_level": "среднекалорийное"
+        },
+        {
+            "name": "Суп-пюре из брокколи",
+            "ingredients": [
+                {"name": "брокколи", "amount": "500 г"},
+                {"name": "картофель", "amount": "2 шт."},
+                {"name": "лук репчатый", "amount": "1 шт."},
+                {"name": "сливки", "amount": "100 мл"},
+                {"name": "овощной бульон", "amount": "1 л"},
+                {"name": "соль", "amount": "по вкусу"},
+                {"name": "перец", "amount": "по вкусу"}
+            ],
+            "steps": [
+                {"order": 1, "instruction": "Лук и картофель нарезать кубиками. (7 минут)"},
+                {"order": 2, "instruction": "Брокколи разобрать на соцветия. (5 минут)"},
+                {"order": 3, "instruction": "В кастрюле обжарить лук до прозрачности. (5 минут)"},
+                {"order": 4, "instruction": "Добавить картофель и брокколи, залить бульоном. (3 минуты)"},
+                {"order": 5, "instruction": "Варить 20 минут до мягкости овощей. (20 минут)"},
+                {"order": 6, "instruction": "Измельчить блендером до однородности. (5 минут)"},
+                {"order": 7, "instruction": "Добавить сливки, прогреть 2 минуты. (2 минуты)"}
+            ],
+            "cooking_time": "47 минут",
+            "difficulty": "средне",
+            "calorie_content": {
+                "kcal": 150,
+                "protein_g": 8,
+                "fat_g": 6,
+                "carb_g": 18
+            },
+            "calorie_level": "низкокалорийное"
+        }
+    ]
+
+    # Фильтруем ингредиенты если есть запрещенные продукты
+    filtered_recipes = test_recipes
+    if forbidden_products:
+        print(f"🚫 Фильтруем рецепты по запрещенным продуктам: {forbidden_products}")
+        filtered_recipes = []
+        for recipe in test_recipes:
+            # Проверяем, нет ли запрещенных продуктов в ингредиентах
+            has_forbidden = any(
+                any(forbidden in ing["name"].lower() for forbidden in forbidden_products)
+                for ing in recipe["ingredients"]
+            )
+            if not has_forbidden:
+                filtered_recipes.append(recipe)
+            else:
+                print(f"🚫 Пропущен рецепт '{recipe['name']}' из-за запрещенных продуктов")
+
+    # Сохраняем рецепты локально
+    local_recipes_path = Path(f"./local_recipes/{task_id}_recipes.json")
+    local_recipes_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    save_data = {
+        "ingredients": {"ingredients": [{"name": "брокколи"}, {"name": "курица"}, {"name": "сыр"}]},
+        "recipes": filtered_recipes,
+        "feedback_used": user_feedback if user_feedback != "нет" else "",
+        "preferred_calorie_level": preferred_calorie_level,
+        "preferred_cooking_time": preferred_cooking_time,
+        "preferred_difficulty": preferred_difficulty,
+        "excluded_recipes": existing_recipes
+    }
+    
+    with open(local_recipes_path, "w", encoding="utf-8") as f:
+        json.dump(save_data, f, ensure_ascii=False, indent=2)
+    
+    print(f"💾 Тестовые рецепты сохранены локально: {local_recipes_path}")
+    
+    return {
+        "ingredients": ["брокколи", "курица", "сыр"],
+        "raw_ingredients": {"ingredients": [{"name": "брокколи"}, {"name": "курица"}, {"name": "сыр"}]},
+        "recipes": filtered_recipes,
+        "feedback_used": user_feedback if user_feedback != "нет" else "",
+        "preferred_calorie_level": preferred_calorie_level,
+        "preferred_cooking_time": preferred_cooking_time,
+        "preferred_difficulty": preferred_difficulty,
+        "excluded_recipes": existing_recipes,
+        "saved_to": str(local_recipes_path),
+        "forbidden_products_considered": forbidden_products if forbidden_products else [],
+        "task_id": task_id
+    }
+# API endpoint для получения предпочтений
+# API endpoint для получения предпочтений
+@app.get("/api/preferences")
+async def get_preferences_api(request: Request):
+    """Возвращает предпочтения в JSON формате с учетом пользователя"""
+    user_id = get_current_user(request)
+    preferences_data = get_all_preferences_with_user(user_id)
+    
+    # Преобразуем в удобный формат
+    formatted_preferences = {
+        "all_preferences": {
+            "cooking_times": [{"id": row[0], "title": row[1]} for row in preferences_data["all_preferences"]["cooking_times"]],
+            "difficulties": [{"id": row[0], "title": row[1]} for row in preferences_data["all_preferences"]["difficulties"]],
+            "calorie_contents": [{"id": row[0], "title": row[1]} for row in preferences_data["all_preferences"]["calorie_contents"]]
+        },
+        "user_preferences": preferences_data["user_preferences"],
+        "user_id": user_id
+    }
+    
+    return formatted_preferences
+
+
+def get_user_preferences(user_id):
+    """Получает предпочтения конкретного пользователя из базы данных"""
+    if not user_id:
+        return {}
+    
+    try:
+        if not os.path.exists(DB_PATH):
+            print(f"⚠️ База данных не найдена по пути: {DB_PATH}")
+            return {}
+        
+        con = sqlite3.connect(DB_PATH)
+        cursor = con.cursor()
+        
+        # Получаем предпочтения пользователя с JOIN к связанным таблицам
+        cursor.execute("""
+            SELECT 
+                u.preferences_time,
+                u.preferences_difficulty, 
+                u.preferences_calorie,
+                ct.title as cooking_time_title,
+                d.title as difficulty_title,
+                cc.title as calorie_title
+            FROM User u
+            LEFT JOIN CookingTime ct ON u.preferences_time = ct.id_cooking_time
+            LEFT JOIN Difficulty d ON u.preferences_difficulty = d.id_difficulty
+            LEFT JOIN CalorieContent cc ON u.preferences_calorie = cc.id_calorie_content
+            WHERE u.id_user = ?
+        """, (user_id,))
+        
+        user_data = cursor.fetchone()
+        con.close()
+        
+        if user_data:
+            print(f"🔧 Найдены предпочтения пользователя {user_id}: {user_data}")
+            return {
+                "preferences_time_id": user_data[0],
+                "preferences_difficulty_id": user_data[1],
+                "preferences_calorie_id": user_data[2],
+                "preferred_cooking_time": user_data[3],  # title из CookingTime
+                "preferred_difficulty": user_data[4],    # title из Difficulty
+                "preferred_calorie_level": user_data[5]  # title из CalorieContent
+            }
+        else:
+            print(f"ℹ️ Пользователь {user_id} не найден или предпочтения не установлены")
+            return {}
+            
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка базы данных при получении предпочтений пользователя: {e}")
+        return {}
+    except Exception as e:
+        print(f"❌ Неожиданная ошибка при получении предпочтений пользователя: {e}")
+        return {}
+
+def get_all_preferences_with_user(user_id):
+    """Получает все предпочтения вместе с настройками пользователя"""
+    all_preferences = get_recipe_preferences()
+    user_preferences = get_user_preferences(user_id)
+    
+    return {
+        "all_preferences": all_preferences,
+        "user_preferences": user_preferences
+    }
