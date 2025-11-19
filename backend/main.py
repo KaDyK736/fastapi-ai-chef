@@ -1,3 +1,5 @@
+import asyncio
+from typing import List
 from fastapi import FastAPI, File, HTTPException, Body, status, Request, Form,UploadFile
 from fastapi.responses import JSONResponse, HTMLResponse
 from fastapi.encoders import jsonable_encoder
@@ -389,7 +391,7 @@ async def results(request: Request, filename: str):
         "removed_products": removed_products,
         "has_removed_products": len(removed_products) > 0
     })
-
+'''
 @app.post("/complete-recipe/{filename}")
 async def complete_recipe(filename: str, request: Request):
     form = await request.form()
@@ -440,7 +442,7 @@ async def complete_recipe(filename: str, request: Request):
     con.close()
 
     return RedirectResponse(url=f"/results/{filename}", status_code=303)
-
+'''
 #история
 @app.get("/history", response_class=HTMLResponse)
 async def get_history(request: Request):
@@ -545,20 +547,90 @@ async def remove_favorite(id_history: int, request: Request):
 
 
 # отправка на другой сервер
-@app.get("/upload", response_class=HTMLResponse)
-async def get_upload_form(request: Request):
-    return templates.TemplateResponse("upload.html", {"request": request})
-
-
-
-
+# URL целевого сервера
 REMOTE_URL = "http://127.0.0.1:8001/test-vlm"
 TASK_RESULT_URL = "http://127.0.0.1:8001/task-result/"
 COOK_FROM_IMAGE_URL = "http://127.0.0.1:8001/cook-from-image/"
 
-# Первый запрос - отправка файла и получение task_id (без изменений)
+# Путь к базе данных
+DB_PATH = "../bd/my_database.db"
+
+def get_forbidden_products(user_id: int) -> List[str]:
+    """
+    Получает список запрещенных продуктов для пользователя из базы данных.
+    """
+    if not user_id:
+        return []
+    
+    try:
+        # Проверяем существование файла базы данных
+        if not os.path.exists(DB_PATH):
+            print(f"⚠️ База данных не найдена по пути: {DB_PATH}")
+            return []
+        
+        con = sqlite3.connect(DB_PATH)
+        cursor = con.cursor()
+        
+        cursor.execute("""
+            SELECT p.title 
+            FROM ProductsInProhibited pip 
+            JOIN Product p ON pip.id_product = p.id_product
+            WHERE pip.id_user = ?
+        """, (user_id,))
+        
+        forbidden_products = [row[0].lower() for row in cursor.fetchall()]
+        con.close()
+        
+        print(f"🔍 Для пользователя {user_id} найдено запрещенных продуктов: {len(forbidden_products)}")
+        if forbidden_products:
+            print(f"🚫 Запрещенные продукты: {', '.join(forbidden_products)}")
+        
+        return forbidden_products
+        
+    except sqlite3.Error as e:
+        print(f"❌ Ошибка базы данных: {e}")
+        return []
+    except Exception as e:
+        print(f"❌ Неожиданная ошибка при получении запрещенных продуктов: {e}")
+        return []
+
+def filter_ingredients_by_forbidden(ingredients: List[str], forbidden_products: List[str]) -> List[str]:
+    """
+    Фильтрует ингредиенты, исключая запрещенные продукты.
+    """
+    if not forbidden_products:
+        return ingredients
+    
+    filtered_ingredients = []
+    removed_ingredients = []
+    
+    for ingredient in ingredients:
+        ingredient_lower = ingredient.lower()
+        # Проверяем, содержится ли запрещенный продукт в названии ингредиента
+        is_forbidden = any(forbidden_product in ingredient_lower for forbidden_product in forbidden_products)
+        
+        if not is_forbidden:
+            filtered_ingredients.append(ingredient)
+        else:
+            removed_ingredients.append(ingredient)
+    
+    if removed_ingredients:
+        print(f"🚫 Удалены запрещенные ингредиенты: {', '.join(removed_ingredients)}")
+    
+    return filtered_ingredients
+
+# Страница загрузки файла
+@app.get("/upload", response_class=HTMLResponse)
+async def get_upload_form(request: Request):
+    return templates.TemplateResponse("upload.html", {"request": request})
+
+# Первый запрос - отправка файла и получение task_id
 @app.post("/start-processing")
-async def start_processing(file: UploadFile = File(...)):
+async def start_processing(request: Request, file: UploadFile = File(...)):
+    # Проверка типа файла
+    if not file.filename.lower().endswith((".jpg", ".jpeg", ".png")):
+        raise HTTPException(status_code=400, detail="Файл должен быть изображением (jpg/jpeg/png)")
+    
     contents = await file.read()
     try:
         async with httpx.AsyncClient() as client:
@@ -568,103 +640,235 @@ async def start_processing(file: UploadFile = File(...)):
         if response.status_code == 200:
             task_data = response.json()
             task_id = task_data.get("task_id")
+            status = task_data.get("status", "queued")
             
             if not task_id:
                 raise HTTPException(status_code=500, detail="Не получен task_id")
             
-            return {"task_id": task_id, "status": "processing"}
+            return {
+                "task_id": task_id, 
+                "status": status,
+                "message": "Задача поставлена в очередь на обработку"
+            }
         else:
-            raise HTTPException(status_code=response.status_code, detail="Ошибка удаленного сервера")
+            error_detail = "Ошибка удаленного сервера"
+            try:
+                error_data = response.json()
+                error_detail = error_data.get("detail", error_detail)
+            except:
+                pass
+            raise HTTPException(status_code=response.status_code, detail=error_detail)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка запроса: {str(e)}")
 
-# Второй запрос - получение результата по task_id (через path)
-@app.post("/get-result/{task_id}")
-async def get_result(task_id: str):
+# Второй запрос - получение результата по task_id
+@app.get("/get-result/{task_id}")
+async def get_result(request: Request, task_id: str):
     if not task_id:
         raise HTTPException(status_code=400, detail="task_id обязателен")
+    
+    print(f"🔧 Проверка статуса для task_id: {task_id}")
     
     try:
         async with httpx.AsyncClient() as client:
             # GET запрос с task_id в path
-            result_response = await client.get(f"{TASK_RESULT_URL}{task_id}")
+            url = f"{TASK_RESULT_URL}{task_id}"
+            print(f"🔧 Запрос к URL: {url}")
+            
+            result_response = await client.get(url)
+            print(f"🔧 Ответ от сервера: статус {result_response.status_code}")
             
             if result_response.status_code == 200:
                 result_data = result_response.json()
-                return {
-                    "status": "done", 
-                    "ingredients": result_data.get("ingredients", []),
-                    "task_id": task_id
-                }
-            elif result_response.status_code == 202:
-                return {
-                    "status": "processing",
-                    "task_id": task_id
-                }
+                print(f"🔧 Данные ответа: {result_data}")
+                
+                status = result_data.get("status")
+                
+                if status == "done":
+                    # Обрабатываем новую структуру данных
+                    ingredients_data = result_data.get("ingredients", {})
+                    print(f"🔧 Сырые данные ингредиентов: {ingredients_data}")
+                    
+                    # Если ingredients - это объект с ключом "ingredients"
+                    if isinstance(ingredients_data, dict) and "ingredients" in ingredients_data:
+                        ingredients_list = ingredients_data["ingredients"]
+                        # Извлекаем названия ингредиентов из объектов
+                        ingredients = [ingredient.get("name", "") for ingredient in ingredients_list if ingredient.get("name")]
+                    # Если ingredients - это простой массив строк (старая структура)
+                    elif isinstance(ingredients_data, list):
+                        ingredients = ingredients_data
+                    else:
+                        ingredients = []
+                    
+                    # Получаем запрещенные продукты пользователя и фильтруем ингредиенты
+                    user_id = get_current_user(request)
+                    forbidden_products = get_forbidden_products(user_id)
+                    
+                    if forbidden_products:
+                        original_count = len(ingredients)
+                        ingredients = filter_ingredients_by_forbidden(ingredients, forbidden_products)
+                        filtered_count = len(ingredients)
+                        
+                        if filtered_count < original_count:
+                            print(f"🔧 Отфильтровано ингредиентов: {original_count} -> {filtered_count}")
+                    
+                    print(f"🔧 Обработанные ингредиенты: {ingredients}")
+                    
+                    return {
+                        "status": "done", 
+                        "ingredients": ingredients,
+                        "raw_ingredients": ingredients_data,
+                        "forbidden_products_removed": forbidden_products if forbidden_products else [],
+                        "task_id": task_id
+                    }
+                    
+                elif status == "processing":
+                    print("⏳ Задача все еще обрабатывается")
+                    return {
+                        "status": "processing",
+                        "task_id": task_id,
+                        "message": "Задача все еще обрабатывается"
+                    }
+                    
+                elif status == "error":
+                    error_msg = result_data.get("error", "Неизвестная ошибка")
+                    print(f"❌ Ошибка обработки: {error_msg}")
+                    return {
+                        "status": "error",
+                        "task_id": task_id,
+                        "error": error_msg
+                    }
+                    
+                else:
+                    print(f"⚠️ Неизвестный статус: {status}")
+                    return {
+                        "status": status,
+                        "task_id": task_id,
+                        "data": result_data
+                    }
+                    
             else:
+                error_detail = "Ошибка при получении результата задачи"
+                try:
+                    error_data = result_response.json()
+                    error_detail = error_data.get("detail", error_detail)
+                    print(f"❌ Ошибка от сервера: {error_detail}")
+                except:
+                    print(f"❌ Ошибка HTTP: {result_response.status_code}")
+                    pass
+                    
                 raise HTTPException(
                     status_code=result_response.status_code, 
-                    detail="Ошибка при получении результата задачи"
+                    detail=error_detail
                 )
+                
     except Exception as e:
+        print(f"💥 Ошибка в get_result: {str(e)}")
+        import traceback
+        print(f"💥 Traceback: {traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"Ошибка запроса: {str(e)}")
 
-import asyncio
-import time
-
-# Третий запрос - с обработкой ошибки 429
+# Третий запрос - генерация рецептов с расширенными параметрами
 @app.post("/generate-recipes/{task_id}")
 async def generate_recipes(
+    request: Request,
     task_id: str,
     dietary: str = Form("нет"),
-    user_feedback: str = Form("нет")
+    user_feedback: str = Form("нет"),
+    preferred_calorie_level: str = Form("нет"),
+    preferred_cooking_time: str = Form("нет"),
+    preferred_difficulty: str = Form("нет"),
+    existing_recipes: str = Form("нет")
 ):
     if not task_id:
         raise HTTPException(status_code=400, detail="task_id обязателен")
     
-    max_retries = 3
-    retry_delay = 5  # секунд
+    print(f"🔧 Начало генерации рецептов для task_id: {task_id}")
+    
+    # Получаем запрещенные продукты пользователя
+    user_id = get_current_user(request)
+    forbidden_products = get_forbidden_products(user_id)
+    
+    if forbidden_products:
+        print(f"🚫 Учитываем запрещенные продукты пользователя: {', '.join(forbidden_products)}")
+        # Добавляем запрещенные продукты в feedback для учета при генерации
+        if user_feedback and user_feedback != "нет":
+            user_feedback += f". Исключить: {', '.join(forbidden_products)}"
+        else:
+            user_feedback = f"Исключить: {', '.join(forbidden_products)}"
+    
+    max_retries = 5
+    base_retry_delay = 10
     
     for attempt in range(max_retries):
         try:
             async with httpx.AsyncClient() as client:
                 data = {
                     "dietary": dietary,
-                    "user_feedback": user_feedback
+                    "user_feedback": user_feedback,
+                    "preferred_calorie_level": preferred_calorie_level,
+                    "preferred_cooking_time": preferred_cooking_time,
+                    "preferred_difficulty": preferred_difficulty,
+                    "existing_recipes": existing_recipes
                 }
+                
+                print(f"🔧 Попытка {attempt + 1}/{max_retries}")
+                print(f"🔧 Данные запроса: {data}")
                 
                 response = await client.post(
                     f"{COOK_FROM_IMAGE_URL}{task_id}",
                     data=data,
-                    timeout=30.0  # увеличиваем таймаут
+                    timeout=60.0
                 )
+                
+                print(f"🔧 Получен ответ: статус {response.status_code}")
                 
                 if response.status_code == 200:
                     result_data = response.json()
+                    print(f"🔧 Успешный ответ получен")
+                    
+                    # Обрабатываем ингредиенты из ответа
+                    ingredients_data = result_data.get("ingredients", {})
+                    
+                    if isinstance(ingredients_data, dict) and "ingredients" in ingredients_data:
+                        ingredients_list = ingredients_data["ingredients"]
+                        ingredients = [ingredient.get("name", "") for ingredient in ingredients_list if ingredient.get("name")]
+                    elif isinstance(ingredients_data, list):
+                        ingredients = ingredients_data
+                    else:
+                        ingredients = []
+                    
                     return {
-                        "ingredients": result_data.get("ingredients", []),
+                        "ingredients": ingredients,
+                        "raw_ingredients": ingredients_data,
                         "recipes": result_data.get("recipes", []),
                         "feedback_used": result_data.get("feedback_used", ""),
+                        "preferred_calorie_level": result_data.get("preferred_calorie_level", ""),
+                        "preferred_cooking_time": result_data.get("preferred_cooking_time", ""),
+                        "preferred_difficulty": result_data.get("preferred_difficulty", ""),
+                        "excluded_recipes": result_data.get("excluded_recipes", ""),
                         "saved_to": result_data.get("saved_to", ""),
+                        "forbidden_products_considered": forbidden_products if forbidden_products else [],
                         "task_id": task_id
                     }
+                    
                 elif response.status_code == 429:
-                    # Если превышен лимит, ждем и пробуем снова
+                    wait_time = base_retry_delay * (2 ** attempt)
+                    print(f"⚠️ Превышен лимит запросов к Mistral API. Ждем {wait_time} секунд...")
+                    
                     if attempt < max_retries - 1:
-                        wait_time = retry_delay * (attempt + 1)
-                        print(f"Превышен лимит запросов. Ждем {wait_time} секунд перед повторной попыткой...")
+                        print(f"⏳ Повторная попытка через {wait_time} секунд...")
                         await asyncio.sleep(wait_time)
                         continue
                     else:
-                        raise HTTPException(
-                            status_code=429,
-                            detail="Превышен лимит запросов к API. Попробуйте позже."
-                        )
+                        error_msg = "Превышен лимит запросов к AI-сервису. Пожалуйста, подождите несколько минут."
+                        print(f"❌ {error_msg}")
+                        raise HTTPException(status_code=429, detail=error_msg)
+                        
                 else:
-                    error_detail = "Неизвестная ошибка"
                     try:
                         error_data = response.json()
-                        error_detail = error_data.get("detail", str(response.status_code))
+                        error_detail = error_data.get("detail", f"HTTP {response.status_code}")
                     except:
                         error_detail = f"HTTP {response.status_code}"
                     
@@ -673,12 +877,140 @@ async def generate_recipes(
                         detail=f"Ошибка при генерации рецептов: {error_detail}"
                     )
                     
-        except httpx.HTTPError as e:
+        except httpx.TimeoutException as e:
+            print(f"⏰ Таймаут при попытке {attempt + 1}")
             if attempt < max_retries - 1:
-                await asyncio.sleep(retry_delay)
+                wait_time = base_retry_delay * (attempt + 1)
+                await asyncio.sleep(wait_time)
                 continue
-            raise HTTPException(status_code=500, detail=f"Ошибка подключения: {str(e)}")
+            raise HTTPException(status_code=504, detail="Таймаут при подключении к серверу")
+            
         except Exception as e:
+            print(f"💥 Ошибка при попытке {attempt + 1}: {str(e)}")
+            if attempt < max_retries - 1:
+                wait_time = base_retry_delay * (attempt + 1)
+                await asyncio.sleep(wait_time)
+                continue
             raise HTTPException(status_code=500, detail=f"Ошибка запроса: {str(e)}")
     
     raise HTTPException(status_code=500, detail="Не удалось выполнить запрос после нескольких попыток")
+
+# Дополнительный endpoint для получения информации о запрещенных продуктах
+@app.get("/user/forbidden-products")
+async def get_user_forbidden_products(request: Request):
+    """
+    Возвращает список запрещенных продуктов для текущего пользователя.
+    """
+    user_id = get_current_user(request)
+    if not user_id:
+        return {"error": "Пользователь не авторизован"}
+    
+    forbidden_products = get_forbidden_products(user_id)
+    
+    return {
+        "user_id": user_id,
+        "forbidden_products": forbidden_products,
+        "count": len(forbidden_products)
+    }
+
+# Новый endpoint для завершения рецепта и сохранения в историю
+@app.post("/complete-recipe/{task_id}")
+async def complete_recipe(task_id: str, request: Request):
+    """
+    Сохраняет завершенные рецепты в историю пользователя
+    """
+    try:
+        form = await request.form()
+        user_id = get_current_user(request)
+        
+        if not user_id:
+            raise HTTPException(status_code=401, detail="Пользователь не авторизован")
+
+        print(f"🔧 Сохранение завершенных рецептов для пользователя {user_id}, task_id: {task_id}")
+        
+        # Получаем данные о рецептах из JSON файла
+        recipes_path = Path(f"./recipes/{task_id}_recipes.json")
+        if not recipes_path.exists():
+            raise HTTPException(status_code=404, detail="Файл с рецептами не найден")
+
+        with open(recipes_path, "r", encoding="utf-8") as f:
+            recipes_data = json.load(f)
+
+        recipes = recipes_data.get("recipes", [])
+        completed_recipe_indexes = set()
+
+        # Определяем, какие рецепты пользователь выполнил, проверяя все steps
+        for i, recipe in enumerate(recipes):
+            steps_count = len(recipe.get("steps", []))
+            if steps_count == 0:
+                continue
+                
+            selected_steps = form.getlist(f"completed_steps_{i}")
+            print(f"🔧 Рецепт {i}: шагов {steps_count}, выполнено {len(selected_steps)}")
+            
+            # Проверяем, что выполнены все шаги
+            if len(selected_steps) == steps_count:
+                completed_recipe_indexes.add(i)
+                print(f"✅ Рецепт '{recipe.get('name', '')}' полностью выполнен")
+
+        # Сохраняем в базу данных
+        con = sqlite3.connect(DB_PATH)
+        cursor = con.cursor()
+
+        saved_recipes = []
+        
+        for i in completed_recipe_indexes:
+            recipe = recipes[i]
+            recipe_name = recipe.get("name", f"Рецепт {i+1}")
+            
+            # Проверяем есть ли рецепт в таблице Recipes
+            cursor.execute("SELECT id_recipes FROM Recipes WHERE title=?", (recipe_name,))
+            row = cursor.fetchone()
+
+            if row:
+                id_recipes = row[0]
+            else:
+                # Если рецепта нет, добавляем
+                steps_text = "\n".join([step.get("instruction", "") for step in recipe.get("steps", [])])
+                cooking_time = recipe.get("cooking_time", "")
+                difficulty = recipe.get("difficulty", "")
+                calorie_level = recipe.get("calorie_level", "")
+                
+                cursor.execute(
+                    "INSERT INTO Recipes (title, description, cooking_time, difficulty, calorie_level) VALUES (?, ?, ?, ?, ?)",
+                    (recipe_name, steps_text, cooking_time, difficulty, calorie_level)
+                )
+                id_recipes = cursor.lastrowid
+                print(f"📝 Добавлен новый рецепт в базу: {recipe_name}")
+
+            # Проверяем, нет ли уже такой записи в истории
+            cursor.execute(
+                "SELECT id_history FROM History WHERE id_user=? AND id_recipes=?",
+                (user_id, id_recipes)
+            )
+            existing_record = cursor.fetchone()
+            
+            if not existing_record:
+                # Добавляем запись в историю выполнения
+                cursor.execute(
+                    "INSERT INTO History (id_user, id_recipes, favorite, done, completion_date) VALUES (?, ?, ?, ?, datetime('now'))",
+                    (user_id, id_recipes, 0, 1)
+                )
+                saved_recipes.append(recipe_name)
+                print(f"📚 Рецепт '{recipe_name}' добавлен в историю пользователя")
+            else:
+                print(f"ℹ️ Рецепт '{recipe_name}' уже есть в истории пользователя")
+
+        con.commit()
+        con.close()
+
+        return {
+            "success": True,
+            "message": f"Успешно сохранено {len(saved_recipes)} рецептов в историю",
+            "saved_recipes": saved_recipes,
+            "task_id": task_id
+        }
+
+    except Exception as e:
+        print(f"❌ Ошибка при сохранении рецептов: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Ошибка при сохранении рецептов: {str(e)}")

@@ -37,13 +37,21 @@
             margin: 10px 0;
             border-left: 4px solid #007bff;
         }
+        .forbidden-info {
+    background: #f8d7da;
+    padding: 10px;
+    border-radius: 5px;
+    border-left: 4px solid #dc3545;
+    margin: 5px 0;
+    color: #721c24;
+}
         .controls {
             display: flex;
             gap: 10px;
             align-items: center;
             margin: 10px 0;
         }
-        .dietary-select, .feedback-input {
+        .dietary-select, .feedback-input, .param-select {
             width: 100%;
             padding: 10px;
             border: 1px solid #ddd;
@@ -65,25 +73,395 @@
             display: block;
             margin-bottom: 5px;
         }
+        
+        /* Стили для загрузки файлов */
+        .upload-area {
+            border: 2px dashed #007bff;
+            border-radius: 10px;
+            padding: 40px 20px;
+            text-align: center;
+            margin: 20px 0;
+            background-color: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover {
+            background-color: #e9ecef;
+            border-color: #0056b3;
+        }
+        .upload-area.dragover {
+            background-color: #007bff;
+            border-color: #0056b3;
+            color: white;
+        }
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        .file-input {
+            display: none;
+        }
+        .preview-container {
+            margin: 20px 0;
+            text-align: center;
+        }
+        .preview-image {
+            max-width: 300px;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .file-info {
+            margin-top: 10px;
+            color: #666;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background-color: #e9ecef;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow: hidden;
+            display: none;
+        }
+        .progress-fill {
+            height: 100%;
+            background-color: #28a745;
+            transition: width 0.3s ease;
+        }
+        .param-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin: 15px 0;
+        }
+        @media (max-width: 600px) {
+            .param-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .auto-refresh {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+        }
+        .auto-refresh-label {
+            font-size: 14px;
+            color: #666;
+        }
+
+        /* Стили для структурированных рецептов */
+        .recipe-card {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .recipe-header {
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .recipe-title {
+            color: #2c5530;
+            font-size: 1.5em;
+            margin: 0 0 10px 0;
+            font-weight: bold;
+        }
+
+        .recipe-meta {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .recipe-meta span {
+            background: #f8f9fa;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            border: 1px solid #e9ecef;
+        }
+
+        .recipe-section {
+            margin: 20px 0;
+        }
+
+        .recipe-section h4 {
+            color: #495057;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .ingredients-list {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #28a745;
+        }
+
+        .ingredient-line {
+            padding: 3px 0;
+            font-size: 0.95em;
+        }
+
+        .steps-list {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .step {
+            padding: 8px 0;
+            border-bottom: 1px solid #ffeaa7;
+        }
+
+        .step:last-child {
+            border-bottom: none;
+        }
+
+        .step strong {
+            color: #856404;
+        }
+        /* Стили для системы отметки шагов */
+.steps-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.steps-progress {
+    background: #f8f9fa;
+    padding: 8px 15px;
+    border-radius: 20px;
+    border: 1px solid #e9ecef;
+    font-size: 0.9em;
+}
+
+.progress-text {
+    color: #6c757d;
+}
+
+.progress-value {
+    font-weight: bold;
+    color: #dc3545;
+}
+
+.step-item {
+    padding: 10px 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.step-item:last-child {
+    border-bottom: none;
+}
+
+.step-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+    padding: 5px;
+    border-radius: 5px;
+    transition: background-color 0.2s;
+}
+
+.step-checkbox:hover {
+    background-color: #f8f9fa;
+}
+
+.step-checkbox input[type="checkbox"] {
+    display: none;
+}
+
+.checkmark {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #ddd;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    margin-top: 2px;
+}
+
+.step-checkbox input[type="checkbox"]:checked + .checkmark {
+    background-color: #28a745;
+    border-color: #28a745;
+}
+
+.step-checkbox input[type="checkbox"]:checked + .checkmark::after {
+    content: "✓";
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.step-text {
+    flex: 1;
+    line-height: 1.4;
+}
+
+.recipe-completion {
+    margin-top: 15px;
+    padding: 15px;
+    background: #d4edda;
+    border-radius: 8px;
+    border-left: 4px solid #28a745;
+    text-align: center;
+}
+
+.completion-badge {
+    color: #155724;
+    font-weight: bold;
+    font-size: 1.1em;
+}
+
+.form-actions {
+    margin-top: 30px;
+    padding: 20px;
+    background: #e8f5e8;
+    border-radius: 10px;
+    text-align: center;
+    border-left: 5px solid #28a745;
+}
+
+.complete-btn {
+    background-color: #28a745;
+    font-size: 1.1em;
+    padding: 12px 30px;
+}
+
+.complete-btn:hover {
+    background-color: #218838;
+}
+
+.complete-btn:disabled {
+    background-color: #6c757d;
+    cursor: not-allowed;
+}
+
+.saved-recipes-list {
+    margin-top: 10px;
+    text-align: left;
+}
+
+.saved-recipe {
+    padding: 5px 0;
+    color: #155724;
+}
+
+.forbidden-info {
+    background: #f8d7da;
+    padding: 10px;
+    border-radius: 5px;
+    border-left: 4px solid #dc3545;
+    margin: 5px 0;
+    color: #721c24;
+}
+
+        .calorie-info {
+            background: #d1ecf1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border-left: 4px solid #17a2b8;
+        }
+
+        .calorie-info div {
+            margin: 5px 0;
+        }
+
+        .recipes-header {
+            background: #e8f5e8;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 5px solid #28a745;
+        }
+
+        .used-ingredients {
+            font-size: 1.1em;
+            margin: 10px 0;
+            color: #155724;
+        }
+
+        .additional-info {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #c3e6cb;
+        }
+
+        .additional-info div {
+            margin: 5px 0;
+            color: #0c5460;
+        }
+
+        .no-recipes {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        .time { color: #007bff; }
+        .difficulty { color: #fd7e14; }
+        .calorie-level { color: #e83e8c; }
     </style>
 </head>
 <body>
-    <h1>Загрузите фото для распознавания ингредиентов</h1>
-    <form id="upload-form" enctype="multipart/form-data">
-        <input type="file" name="file" accept="image/jpeg,image/png" required />
-        <button type="submit" id="submit-btn">Отправить на анализ</button>
+    <h1>🍳 Загрузите фото для распознавания ингредиентов</h1>
+    
+    <!-- Область загрузки файлов -->
+    <div class="upload-area" id="upload-area">
+        <div class="upload-icon">📁</div>
+        <h3>Перетащите фото сюда или нажмите для выбора</h3>
+        <p>Поддерживаемые форматы: JPG, JPEG, PNG</p>
+        <p>Максимальный размер: 10MB</p>
+        <input type="file" id="file-input" class="file-input" accept="image/jpeg,image/png" />
+    </div>
+
+    <!-- Преview изображения -->
+    <div class="preview-container" id="preview-container" style="display: none;">
+        <img id="preview-image" class="preview-image" />
+        <div class="file-info" id="file-info"></div>
+    </div>
+
+    <!-- Прогресс бар -->
+    <div class="progress-bar" id="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+    <!-- Форма отправки -->
+    <form id="upload-form" enctype="multipart/form-data" style="display: none;">
+        <button type="submit" id="submit-btn" class="generate-btn">🔍 Начать анализ изображения</button>
     </form>
 
     <div id="task-section" style="display: none;">
         <div class="task-info">
-            <strong>Task ID:</strong> <span id="current-task-id"></span>
+            <strong>ID задачи:</strong> <span id="current-task-id"></span>
             <div><strong>Статус:</strong> <span id="current-status">processing</span></div>
         </div>
         
         <div class="controls">
             <button id="refresh-btn" class="refresh-btn">
-                🔄 Получить результат
+                🔄 Проверить статус
             </button>
+            <div class="auto-refresh">
+                <input type="checkbox" id="auto-refresh" />
+                <label for="auto-refresh" class="auto-refresh-label">Авто-обновление (каждые 5 сек)</label>
+            </div>
             <span id="refresh-status"></span>
         </div>
     </div>
@@ -92,18 +470,50 @@
 
     <div id="recipes-section" style="display: none;">
         <div class="recipe-section">
-            <h3>🎯 Сгенерировать рецепты</h3>
+            <h3>🎯 Настройки генерации рецептов</h3>
             
-            <div class="form-group">
-                <label for="dietary-select">Диетические предпочтения:</label>
-                <select id="dietary-select" class="dietary-select">
-                    <option value="нет">Нет предпочтений</option>
-                    <option value="вегетарианское">Вегетарианское</option>
-                    <option value="веганское">Веганское</option>
-                    <option value="безглютеновое">Безглютеновое</option>
-                    <option value="низкоуглеводное">Низкоуглеводное</option>
-                    <option value="высокобелковое">Высокобелковое</option>
-                </select>
+            <div class="param-grid">
+                <div class="form-group">
+                    <label for="dietary-select">Диетические предпочтения:</label>
+                    <select id="dietary-select" class="param-select">
+                        <option value="нет">Нет предпочтений</option>
+                        <option value="вегетарианское">Вегетарианское</option>
+                        <option value="веганское">Веганское</option>
+                        <option value="безглютеновое">Безглютеновое</option>
+                        <option value="низкоуглеводное">Низкоуглеводное</option>
+                        <option value="высокобелковое">Высокобелковое</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="difficulty-select">Сложность приготовления:</label>
+                    <select id="difficulty-select" class="param-select">
+                        <option value="нет">Любая сложность</option>
+                        <option value="легко">Легко</option>
+                        <option value="средне">Средне</option>
+                        <option value="сложно">Сложно</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="cooking-time-select">Время приготовления:</label>
+                    <select id="cooking-time-select" class="param-select">
+                        <option value="нет">Любое время</option>
+                        <option value="быстро (<15 мин)">Быстро (&lt;15 мин)</option>
+                        <option value="средне (15-30 мин)">Среднее (15-30 мин)</option>
+                        <option value="долго (>30 мин)">Долго (&gt;30 мин)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="calorie-level-select">Уровень калорий:</label>
+                    <select id="calorie-level-select" class="param-select">
+                        <option value="нет">Любой уровень</option>
+                        <option value="низкокалорийное">Низкокалорийное</option>
+                        <option value="среднекалорийное">Среднекалорийное</option>
+                        <option value="высококалорийное">Высококалорийное</option>
+                    </select>
+                </div>
             </div>
 
             <div class="form-group">
@@ -111,9 +521,19 @@
                 <textarea 
                     id="feedback-input" 
                     class="feedback-input" 
-                    placeholder="Например: быстрое приготовление, азиатская кухня, острые блюда..."
+                    placeholder="Например: быстрое приготовление, азиатская кухня, острые блюда, без молочных продуктов..."
                     rows="3"
                 ></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="existing-recipes-input">Исключить рецепты (через запятую):</label>
+                <input 
+                    type="text" 
+                    id="existing-recipes-input" 
+                    class="feedback-input" 
+                    placeholder="Например: омлет, салат, суп"
+                />
             </div>
 
             <button id="generate-recipes-btn" class="generate-btn">
@@ -128,6 +548,13 @@
 
     <script>
         const form = document.getElementById('upload-form');
+        const fileInput = document.getElementById('file-input');
+        const uploadArea = document.getElementById('upload-area');
+        const previewContainer = document.getElementById('preview-container');
+        const previewImage = document.getElementById('preview-image');
+        const fileInfo = document.getElementById('file-info');
+        const progressBar = document.getElementById('progress-bar');
+        const progressFill = document.getElementById('progress-fill');
         const resultDiv = document.getElementById('result');
         const recipesResultDiv = document.getElementById('recipes-result');
         const responsePre = document.getElementById('response-json');
@@ -142,9 +569,39 @@
         const generateStatusSpan = document.getElementById('generate-status');
         const dietarySelect = document.getElementById('dietary-select');
         const feedbackInput = document.getElementById('feedback-input');
+        const difficultySelect = document.getElementById('difficulty-select');
+        const cookingTimeSelect = document.getElementById('cooking-time-select');
+        const calorieLevelSelect = document.getElementById('calorie-level-select');
+        const existingRecipesInput = document.getElementById('existing-recipes-input');
+        const autoRefreshCheckbox = document.getElementById('auto-refresh');
 
         let currentTaskId = null;
         let currentIngredients = [];
+        let autoRefreshInterval = null;
+
+        // Обработчики событий для загрузки файлов
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', handleFileSelect);
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect();
+            }
+        });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -159,20 +616,61 @@
             await generateRecipes();
         });
 
+        autoRefreshCheckbox.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                autoRefreshInterval = setInterval(() => {
+                    if (currentTaskId && currentStatusSpan.textContent === 'processing') {
+                        checkStatus();
+                    }
+                }, 5000);
+            } else {
+                clearInterval(autoRefreshInterval);
+            }
+        });
+
+        // Функция обработки выбора файла
+        function handleFileSelect() {
+            const file = fileInput.files[0];
+            if (file) {
+                // Проверка типа файла
+                if (!file.type.match('image/jpeg') && !file.type.match('image/png')) {
+                    showError('Пожалуйста, выберите файл в формате JPG или PNG');
+                    return;
+                }
+
+                // Проверка размера файла (максимум 10MB)
+                if (file.size > 10 * 1024 * 1024) {
+                    showError('Размер файла не должен превышать 10MB');
+                    return;
+                }
+
+                // Показываем превью
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    previewImage.src = e.target.result;
+                    previewContainer.style.display = 'block';
+                    fileInfo.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+                    form.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
         // Функция начала обработки
         async function startProcessing() {
-            const formData = new FormData();
-            const fileInput = form.querySelector('input[type="file"]');
-            
-            if (fileInput.files.length > 0) {
-                formData.append('file', fileInput.files[0]);
-            } else {
+            const file = fileInput.files[0];
+            if (!file) {
                 showError('Пожалуйста, выберите файл');
                 return;
             }
 
-            // Блокируем кнопку отправки
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // Блокируем кнопку отправки и показываем прогресс
             submitBtn.disabled = true;
+            progressBar.style.display = 'block';
+            progressFill.style.width = '30%';
             showLoading('Отправка изображения на анализ...');
             hideRecipesSection();
 
@@ -187,16 +685,19 @@
                 console.log('Start processing response:', startData);
                 
                 if(startResponse.ok) {
+                    progressFill.style.width = '70%';
                     currentTaskId = startData.task_id;
                     currentTaskIdSpan.textContent = currentTaskId;
                     currentStatusSpan.textContent = 'processing';
                     
                     // Показываем секцию с task info и кнопкой обновления
                     taskSection.style.display = 'block';
-                    showLoading('Обработка начата. Нажмите "Получить результат" для проверки.');
+                    showLoading('Обработка начата. Нажмите "Проверить статус" для получения результатов.');
                     
-                    // Разблокируем кнопку отправки для новой загрузки
-                    submitBtn.disabled = false;
+                    // Запускаем первую проверку статуса через 2 секунды
+                    setTimeout(() => {
+                        checkStatus();
+                    }, 2000);
                     
                 } else {
                     throw new Error(startData.detail || 'Ошибка при запуске обработки');
@@ -204,10 +705,16 @@
                 
             } catch (error) {
                 handleError(error);
+            } finally {
+                progressFill.style.width = '100%';
+                setTimeout(() => {
+                    progressBar.style.display = 'none';
+                    progressFill.style.width = '0%';
+                }, 1000);
             }
         }
 
-        // Функция проверки статуса (второй POST запрос)
+        // Функция проверки статуса
         async function checkStatus() {
             if (!currentTaskId) {
                 showError('Нет активной задачи');
@@ -221,7 +728,7 @@
             try {
                 // Второй запрос - task_id передается в URL path
                 const resultResponse = await fetch(`/get-result/${currentTaskId}`, {
-                    method: 'POST'
+                    method: 'GET'
                 });
                 
                 const resultData = await resultResponse.json();
@@ -238,6 +745,10 @@
                         currentIngredients = resultData.ingredients || [];
                         displayFinalResult(resultData);
                         showRecipesSection();
+                        
+                        // Отключаем авто-обновление при завершении
+                        autoRefreshCheckbox.checked = false;
+                        clearInterval(autoRefreshInterval);
                     } else if (resultData.status === 'processing') {
                         // Все еще обрабатывается
                         currentStatusSpan.textContent = 'processing';
@@ -245,6 +756,11 @@
                         refreshStatusSpan.style.color = '#ffc107';
                         refreshBtn.textContent = '🔄 Проверить снова';
                         hideRecipesSection();
+                    } else if (resultData.status === 'error') {
+                        currentStatusSpan.textContent = 'error';
+                        refreshStatusSpan.textContent = '❌ Ошибка обработки';
+                        refreshStatusSpan.style.color = '#dc3545';
+                        showError(`Ошибка при обработке: ${resultData.error}`);
                     }
                 } else {
                     throw new Error(resultData.detail || 'Ошибка при проверке статуса');
@@ -259,12 +775,15 @@
                 
                 // Автоматически очищаем статус через 3 секунды
                 setTimeout(() => {
-                    refreshStatusSpan.textContent = '';
+                    if (refreshStatusSpan.textContent.includes('Ошибка') || 
+                        refreshStatusSpan.textContent.includes('Проверяем')) {
+                        refreshStatusSpan.textContent = '';
+                    }
                 }, 3000);
             }
         }
 
-        // Функция генерации рецептов (третий POST запрос)
+        // Функция генерации рецептов
         async function generateRecipes() {
             if (!currentTaskId) {
                 showRecipesError('Нет активной задачи');
@@ -280,6 +799,10 @@
                 const formData = new FormData();
                 formData.append('dietary', dietarySelect.value);
                 formData.append('user_feedback', feedbackInput.value.trim() || 'нет');
+                formData.append('preferred_difficulty', difficultySelect.value);
+                formData.append('preferred_cooking_time', cookingTimeSelect.value);
+                formData.append('preferred_calorie_level', calorieLevelSelect.value);
+                formData.append('existing_recipes', existingRecipesInput.value.trim() || 'нет');
 
                 // Третий запрос - task_id в path и form data
                 const response = await fetch(`/generate-recipes/${currentTaskId}`, {
@@ -317,48 +840,278 @@
         }
 
         // Функция отображения финального результата
-        function displayFinalResult(data) {
-            resultDiv.innerHTML = `
-                <strong>✅ Анализ завершен!</strong>
-                <div id="ingredients-list">
-                    <strong>Найденные ингредиенты:</strong>
-                    ${data.ingredients && data.ingredients.length > 0 
-                        ? data.ingredients.map(ingredient => 
-                            `<div class="ingredient-item">• ${ingredient}</div>`
-                          ).join('')
-                        : '<div>Ингредиенты не найдены</div>'
-                    }
+function displayFinalResult(data) {
+    let forbiddenInfo = '';
+    if (data.forbidden_products_removed && data.forbidden_products_removed.length > 0) {
+        forbiddenInfo = `
+            <div style="margin-top: 10px; padding: 10px; background: #fff3cd; border-radius: 5px; border-left: 4px solid #ffc107;">
+                <strong>🚫 Учтены запрещенные продукты:</strong> ${data.forbidden_products_removed.join(', ')}
+            </div>
+        `;
+    }
+    
+    resultDiv.innerHTML = `
+        <strong>✅ Анализ завершен!</strong>
+        ${forbiddenInfo}
+        <div id="ingredients-list">
+            <strong>Найденные ингредиенты:</strong>
+            ${data.ingredients && data.ingredients.length > 0 
+                ? data.ingredients.map(ingredient => 
+                    `<div class="ingredient-item">• ${ingredient}</div>`
+                  ).join('')
+                : '<div>Ингредиенты не найдены</div>'
+            }
+        </div>
+    `;
+    resultDiv.className = 'success';
+    responsePre.textContent = JSON.stringify(data, null, 2);
+}
+
+// Функция отображения результатов рецептов
+function displayRecipesResult(data) {
+    const recipes = data.recipes || [];
+    
+    let recipesHtml = '';
+    
+    if (recipes.length > 0) {
+        recipes.forEach((recipe, index) => {
+            // Форматируем ингредиенты
+            let ingredientsHtml = '';
+            if (recipe.ingredients && Array.isArray(recipe.ingredients)) {
+                ingredientsHtml = recipe.ingredients.map(ing => {
+                    const amount = ing.amount || 'по вкусу';
+                    return `<div class="ingredient-line">• ${ing.name} - ${amount}</div>`;
+                }).join('');
+            }
+            
+            // Форматируем шаги приготовления с чекбоксами
+            let stepsHtml = '';
+            let stepsCount = 0;
+            if (recipe.steps && Array.isArray(recipe.steps)) {
+                stepsCount = recipe.steps.length;
+                stepsHtml = recipe.steps.map((step, stepIndex) => {
+                    return `
+                        <div class="step-item">
+                            <label class="step-checkbox">
+                                <input type="checkbox" 
+                                       name="completed_steps_${index}" 
+                                       value="${stepIndex}"
+                                       onchange="updateProgress(${index}, ${stepsCount})">
+                                <span class="checkmark"></span>
+                                <span class="step-text">
+                                    <strong>Шаг ${step.order || (stepIndex + 1)}:</strong> ${step.instruction}
+                                </span>
+                            </label>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            // Форматируем информацию о калориях
+            let calorieHtml = '';
+            if (recipe.calorie_content) {
+                const kcal = recipe.calorie_content.kcal || '?';
+                const protein = recipe.calorie_content.protein_g || '?';
+                const fat = recipe.calorie_content.fat_g || '?';
+                const carb = recipe.calorie_content.carb_g || '?';
+                
+                calorieHtml = `
+                    <div class="calorie-info">
+                        <strong>Пищевая ценность (на порцию):</strong>
+                        <div>Калории: ${kcal} ккал</div>
+                        <div>Белки: ${protein}г | Жиры: ${fat}г | Углеводы: ${carb}г</div>
+                    </div>
+                `;
+            }
+            
+            recipesHtml += `
+                <div class="recipe-card" id="recipe-${index}">
+                    <div class="recipe-header">
+                        <h3 class="recipe-title">${recipe.name || `Рецепт ${index + 1}`}</h3>
+                        <div class="recipe-meta">
+                            ${recipe.cooking_time ? `<span class="time">⏱ ${recipe.cooking_time}</span>` : ''}
+                            ${recipe.difficulty ? `<span class="difficulty">⚡ ${recipe.difficulty}</span>` : ''}
+                            ${recipe.calorie_level ? `<span class="calorie-level">🔥 ${recipe.calorie_level}</span>` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="recipe-section">
+                        <h4>🛒 Ингредиенты:</h4>
+                        <div class="ingredients-list">
+                            ${ingredientsHtml || '<div>Ингредиенты не указаны</div>'}
+                        </div>
+                    </div>
+                    
+                    <div class="recipe-section">
+                        <div class="steps-header">
+                            <h4>👨‍🍳 Приготовление:</h4>
+                            <div class="steps-progress">
+                                <span class="progress-text">Прогресс: </span>
+                                <span class="progress-value" id="progress-${index}">0%</span>
+                            </div>
+                        </div>
+                        <div class="steps-list">
+                            ${stepsHtml || '<div>Шаги приготовления не указаны</div>'}
+                        </div>
+                    </div>
+                    
+                    ${calorieHtml}
+                    
+                    <div class="recipe-completion" id="completion-${index}" style="display: none;">
+                        <div class="completion-badge">✅ Все шаги выполнены!</div>
+                    </div>
                 </div>
             `;
-            resultDiv.className = 'success';
-            responsePre.textContent = JSON.stringify(data, null, 2);
-        }
+        });
+    } else {
+        recipesHtml = '<div class="no-recipes">Рецепты не сгенерированы</div>';
+    }
+    
+    // Дополнительная информация
+    const additionalInfo = [
+        data.feedback_used && data.feedback_used !== 'нет' ? 
+            `<div><strong>Учтенные пожелания:</strong> ${data.feedback_used}</div>` : '',
+        data.preferred_difficulty && data.preferred_difficulty !== 'нет' ? 
+            `<div><strong>Сложность:</strong> ${data.preferred_difficulty}</div>` : '',
+        data.preferred_cooking_time && data.preferred_cooking_time !== 'нет' ? 
+            `<div><strong>Время приготовления:</strong> ${data.preferred_cooking_time}</div>` : '',
+        data.preferred_calorie_level && data.preferred_calorie_level !== 'нет' ? 
+            `<div><strong>Уровень калорий:</strong> ${data.preferred_calorie_level}</div>` : '',
+        data.saved_to ? `<div><strong>Сохранено в:</strong> ${data.saved_to}</div>` : '',
+        data.forbidden_products_considered && data.forbidden_products_considered.length > 0 ? 
+            `<div class="forbidden-info">
+                <strong>🚫 Исключены запрещенные продукты:</strong> ${data.forbidden_products_considered.join(', ')}
+            </div>` : ''
+    ].filter(Boolean).join('');
+    
+    // Добавляем форму для отправки завершенных рецептов
+    recipesResultDiv.innerHTML = `
+        <div class="recipes-header">
+            <h2>🍳 Сгенерированные рецепты</h2>
+            <div class="used-ingredients">
+                <strong>Использованные ингредиенты:</strong> ${data.ingredients.join(', ')}
+            </div>
+            ${additionalInfo ? `<div class="additional-info">${additionalInfo}</div>` : ''}
+        </div>
+        
+        <form id="complete-recipes-form" method="post" action="/complete-recipe/${data.task_id}">
+            <div id="recipes-list">
+                ${recipesHtml}
+            </div>
+            
+            <div class="form-actions" id="form-actions" style="display: none;">
+                <button type="submit" class="generate-btn complete-btn">
+                    <span class="btn-icon">✅</span>
+                    Сохранить завершенные рецепты в историю
+                </button>
+                <span id="save-status"></span>
+            </div>
+        </form>
+    `;
+    recipesResultDiv.className = 'recipes';
+    responsePre.textContent = JSON.stringify(data, null, 2);
+}
 
-        // Функция отображения результатов рецептов
-        function displayRecipesResult(data) {
-            recipesResultDiv.innerHTML = `
-                <strong>🍳 Сгенерированные рецепты</strong>
-                <div><strong>Использованные ингредиенты:</strong> ${data.ingredients.join(', ')}</div>
-                ${data.feedback_used && data.feedback_used !== 'нет' ? 
-                    `<div><strong>Учтенные пожелания:</strong> ${data.feedback_used}</div>` : ''}
-                ${data.saved_to ? `<div><strong>Сохранено в:</strong> ${data.saved_to}</div>` : ''}
-                <div id="recipes-list">
-                    <strong>Рецепты:</strong>
-                    ${data.recipes && data.recipes.length > 0 
-                        ? data.recipes.map((recipe, index) => 
-                            `<div class="recipe-item">
-                                <strong>Рецепт ${index + 1}:</strong><br>
-                                ${typeof recipe === 'string' ? recipe : JSON.stringify(recipe, null, 2)}
-                            </div>`
-                          ).join('')
-                        : '<div>Рецепты не сгенерированы</div>'
+// Функция обновления прогресса выполнения шагов
+function updateProgress(recipeIndex, totalSteps) {
+    const checkboxes = document.querySelectorAll(`input[name="completed_steps_${recipeIndex}"]:checked`);
+    const completedSteps = checkboxes.length;
+    const progress = Math.round((completedSteps / totalSteps) * 100);
+    
+    // Обновляем отображение прогресса
+    const progressElement = document.getElementById(`progress-${recipeIndex}`);
+    if (progressElement) {
+        progressElement.textContent = `${progress}%`;
+        
+        // Меняем цвет в зависимости от прогресса
+        if (progress === 100) {
+            progressElement.style.color = '#28a745';
+            progressElement.style.fontWeight = 'bold';
+            
+            // Показываем сообщение о завершении
+            const completionElement = document.getElementById(`completion-${recipeIndex}`);
+            if (completionElement) {
+                completionElement.style.display = 'block';
+            }
+        } else if (progress >= 50) {
+            progressElement.style.color = '#ffc107';
+        } else {
+            progressElement.style.color = '#dc3545';
+        }
+    }
+    
+    // Проверяем, есть ли хотя бы один полностью завершенный рецепт
+    checkCompletionStatus();
+}
+
+// Функция проверки статуса завершения рецептов
+function checkCompletionStatus() {
+    const recipeCards = document.querySelectorAll('.recipe-card');
+    let hasCompletedRecipe = false;
+    
+    recipeCards.forEach((card, index) => {
+        const progressElement = document.getElementById(`progress-${index}`);
+        if (progressElement && progressElement.textContent === '100%') {
+            hasCompletedRecipe = true;
+        }
+    });
+    
+    // Показываем/скрываем кнопку сохранения
+    const formActions = document.getElementById('form-actions');
+    if (formActions) {
+        formActions.style.display = hasCompletedRecipe ? 'block' : 'none';
+    }
+}
+
+// Обработчик отправки формы завершения рецептов
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('complete-recipes-form');
+    if (form) {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitBtn = this.querySelector('.complete-btn');
+            const saveStatus = document.getElementById('save-status');
+            
+            submitBtn.disabled = true;
+            saveStatus.textContent = 'Сохраняем...';
+            saveStatus.style.color = '#007bff';
+            
+            try {
+                const formData = new FormData(this);
+                const response = await fetch(this.action, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    saveStatus.textContent = '✅ ' + result.message;
+                    saveStatus.style.color = '#28a745';
+                    
+                    // Показываем список сохраненных рецептов
+                    if (result.saved_recipes && result.saved_recipes.length > 0) {
+                        const savedList = result.saved_recipes.map(recipe => 
+                            `<div class="saved-recipe">✅ ${recipe}</div>`
+                        ).join('');
+                        
+                        saveStatus.innerHTML += `<div class="saved-recipes-list">${savedList}</div>`;
                     }
-                </div>
-            `;
-            recipesResultDiv.className = 'recipes';
-            responsePre.textContent = JSON.stringify(data, null, 2);
-        }
-
+                    
+                    // Блокируем форму после успешного сохранения
+                    submitBtn.style.display = 'none';
+                } else {
+                    throw new Error(result.detail || 'Ошибка при сохранении');
+                }
+            } catch (error) {
+                saveStatus.textContent = '❌ ' + error.message;
+                saveStatus.style.color = '#dc3545';
+                submitBtn.disabled = false;
+            }
+        });
+    }
+});
         // Функция показа секции рецептов
         function showRecipesSection() {
             recipesSection.style.display = 'block';
@@ -398,6 +1151,7 @@
             submitBtn.disabled = false;
             taskSection.style.display = 'none';
             hideRecipesSection();
+            progressBar.style.display = 'none';
         }
     </script>
 </body>
